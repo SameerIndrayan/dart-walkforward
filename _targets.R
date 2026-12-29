@@ -7,6 +7,8 @@ tar_source("R")
 config_path <- Sys.getenv("DART_CONFIG", "config.yml")
 cfg <- read_config(config_path)
 out_dir <- file.path("output", cfg$data$source)
+# the research log is committed and the sample keeps its own out of the way
+log_path <- if (cfg$data$source == "raw") "data/trial_log.csv" else file.path(out_dir, "trial_log.csv")
 
 price_targets <- if (cfg$data$source == "raw") {
   list(
@@ -130,6 +132,17 @@ list(
     write_table(stack_runs(c(backtest, filtered_backtest), "trials"), file.path(out_dir, "trials.csv")),
     format = "file"
   ),
+  # one row per setup with its results over all folds
+  tar_target(
+    trial_rows,
+    score_trials(
+      list_trials(signal_spec, folds, zones, timing_cfg, walkforward_cfg, filter_cfg, execution_cfg),
+      backtest, filtered_backtest, execution_cfg$position_mw, execution_cfg$cost_per_mwh
+    ),
+    pattern = map(signal_spec, backtest, filtered_backtest)
+  ),
+  # adds to the file that is there and skips what it already has
+  tar_target(trial_log, append_trials(trial_rows, log_path), format = "file"),
   # every lambda tried in every fold with its weights
   tar_target(
     fits_file,

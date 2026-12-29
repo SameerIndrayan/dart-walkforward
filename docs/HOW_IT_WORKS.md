@@ -135,7 +135,7 @@ of the results by accident, and the leakage tests pick up a new one without bein
 
 Every signal returns the same columns and goes through the same walk-forward code on the same test windows. The only
 things chosen from data are the trading threshold, the volatility cutoff and, for ridge, lambda and the weights. All are
-described below. `trials.csv` keeps every signal, threshold and cutoff tried, and `fits.csv` keeps every lambda. A filtered row with quantile 1 is "no filter", so it repeats the unfiltered
+described below. `trials.csv` keeps every signal, threshold and cutoff tried in each window, and `fits.csv` keeps every lambda. A filtered row with quantile 1 is "no filter", so it repeats the unfiltered
 run and is not a new try.
 
 ## Walk-forward testing
@@ -256,6 +256,64 @@ A test changes every price, signal and volatility after the training days and ch
 - On 24 December the filter made things worse, a loss of $9,243 against $2,702, because it removed some trades that won.
 - Outside December 2022 the filter cost lagged DART $23,267.
 - The load signal makes its money on wild days, so avoiding them removed $47,365 of profit. For ridge it removed $188,086.
+
+## Counting the tries
+
+Flip 40 fair coins ten times each and one of them will probably show eight or more heads. That coin is not special. A
+backtest works the same way: the best of 40 setups looks good partly because there were 40. Correcting for that needs the
+true number of tries, including the bad ones, so the pipeline writes them down by itself.
+
+**What counts as one try.** One signal with one full set of choices, run over all the test windows. Each signal has ten:
+
+- five fixed thresholds: $0, $1, $2, $5 and never trade
+- the threshold picked again in each training window
+- that picked threshold with a cutoff that keeps 50%, 75% or 90% of training hours
+- the picked threshold with the picked cutoff
+
+That is 5 + 1 + 3 + 1 = 10, and 10 * 4 signals = 40. The cutoff that keeps 100% is not counted because it is the
+unfiltered run again.
+
+`trials.csv` is different. It has one row per choice in each training window and is replaced on every run. The log
+has one row per setup over the whole study and is never replaced.
+
+**A small example.** This is from `tests/testthat/test-triallog.R`, with one trade a day. The signal is 1 or 3, and the
+profit after costs is what a trade that day would make:
+
+| Day | Signal | Profit if traded | Threshold 0 | Threshold 2 |
+|---|---|---|---|---|
+| train 1 | 1 | -1 | -1 | 0 |
+| train 2 | 3 | 2 | 2 | 2 |
+| train 3 | 1 | -1 | -1 | 0 |
+| train 4 | 3 | 1 | 1 | 1 |
+| Training average / standard deviation | | | 0.17 | 0.78 |
+| test 1 | 1 | 3 | 3 | 0 |
+| test 2 | 3 | 1 | 1 | 1 |
+| test 3 | 3 | -2 | -2 | -2 |
+| Test total | | | 2 | -1 |
+
+Training picks threshold 2, which then loses 1. Threshold 0 would have made 2. Both rows go in the log. Reporting the
+2 would be cheating, because nobody could have known to pick it.
+
+**The hash.** The signal, threshold, cutoff, settings and dates are joined into one text, and md5 turns that into a
+short code. The same setup always gives the same code, and any change gives a different one. Settings are sorted first,
+so moving lines around in `config.yml` does not look like a new try. The hash covers the setup and not the results, so it
+would not reveal an edited profit.
+
+**When a row is added:**
+
+| What happened | Rows added |
+|---|---|
+| the same run again | 0 |
+| a sixth threshold in the list | 6 per signal: itself, and the five that pick a threshold |
+| a new setting for one signal | 10 |
+| a new cost or a longer study | 40 |
+| a fix that changes a result | 1 for each result that moved, under the old hash |
+
+The number of tries is the number of different hashes, so a fix does not count as a new idea. A longer study does get new
+hashes, so tries should be counted for one set of dates at a time.
+
+The log is committed to git, because `output/` can be deleted and the count must survive that. A test lists the setups
+`config.yml` asks for and fails if one is missing from the log. The small sample writes to `output/extract/` instead.
 
 ## Clock changes
 

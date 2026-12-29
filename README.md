@@ -76,6 +76,8 @@ flowchart LR
   G --> H[risk summary]
   H --> I[summary.csv, trials.csv, equity.png]
   K --> J[fits.csv]
+  F -->|every fixed threshold| T[trial_log.csv, append only]
+  W -->|every fixed cutoff| T
 ```
 
 `targets` runs these steps and skips the ones whose inputs did not change. Each box is one file in `R/`. The
@@ -94,6 +96,8 @@ Each section of `config.yml` is tracked separately, so an edit reruns only the s
 | `volatility_filter` | the filtered backtests and results, and volatility if its window changed |
 | `execution` (size and costs) | backtests and results |
 | `baseline` | results only |
+
+Results include the trial log, so any change to the settings of a full run adds rows to `data/trial_log.csv`.
 
 On the full study, changing the slippage reads no prices again and takes 25 seconds for all four signals with and without
 the filter (one run on my laptop).
@@ -194,6 +198,23 @@ on that month is not evidence that it works.
   2022 ridge made $147,961 without the filter and $167 with it.
 - The filter raised the average training Sharpe of lagged DART from 1.04 to 1.58. Out of sample it is -0.32.
 
+**40 setups were tried.** A result picked from many tries looks better than it is, so the number of tries has to be known.
+Every full run writes each setup to [`data/trial_log.csv`](data/trial_log.csv) with its settings, dates, average training
+Sharpe, out-of-sample results and a hash of the setup. Each signal has ten:
+
+| Setups per signal | Rows |
+|---|---|
+| one fixed threshold in every window ($0, $1, $2, $5, never trade) | 5 |
+| threshold picked in training (the unfiltered row in the results table) | 1 |
+| picked threshold with one fixed cutoff share in every window (50%, 75%, 90%) | 3 |
+| picked threshold and picked cutoff (the filtered row in the results table) | 1 |
+
+- 36 of the 40 ever trade, and 21 of those made money. The four "never trade" rows are all the same empty book.
+- The best out-of-sample Sharpe of the 40 is the unfiltered load signal at 1.34. That is the number most likely to be
+  flattered by luck, and it has not been corrected for the 40 tries yet.
+- The fixed rows are there to be counted, not to choose from. Picking the best one now would be tuning on the test days.
+- Rerunning adds nothing. If a code or data fix changes a result, a new row is added under the same hash and the old one stays.
+
 ## How to run
 
 You need R 4.5. The first command installs the locked package versions.
@@ -222,8 +243,10 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
 - Four signals and one filter so far. What is planned next is in [docs/ROADMAP.md](docs/ROADMAP.md).
 - Same hour last week and load forecast change were added after I had seen earlier results on these years, including the
   loss in December 2022. Their 7 days, and the buy-when-load-rises direction, were fixed before they were run and nothing
-  was changed after. Every signal, threshold and cutoff tried is in `trials.csv`, and every lambda is in `fits.csv`, but the results are not
-  adjusted for the number of tries yet.
+  was changed after. Every setup tried is in the trial log, but the results are not adjusted for the number of tries yet.
+- The trial log starts on 29 December 2026. The settings committed before that are the same ones, so their setups are in it, but
+  anything run and not committed earlier would be missing. Ridge's five lambdas are not separate trials, because they were
+  compared on forecast error and never on profit. They are in `fits.csv`.
 - Ridge was on the plan from the start, but its load inputs were chosen after I had seen the load signal do well on these
   years. Its inputs, lambda list and 60 day split were committed before the full run and not changed after.
 - Ridge minimises squared error, so one storm in the fit days can move every weight. Prices were not capped.

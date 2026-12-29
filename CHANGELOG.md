@@ -4,6 +4,9 @@
 
 ### Added
 
+- Append-only trial log in `data/trial_log.csv`: one row for each signal, threshold and cutoff tried, with settings, dates,
+  training and out-of-sample results and a hash. The full study has 40 setups. Reruns add nothing, and a test fails if
+  `config.yml` has a setup the log does not. ([#29])
 - Fourth signal: a ridge regression on past price gaps, load forecast changes and the calendar, refit in every training
   window. It makes $2.75 per MWh out of sample after costs with a Sharpe of 0.71, less than the load signal alone, and two
   days in December 2022 made 87% of it. `fits.csv` lists every lambda tried with its weights. ([#28])
