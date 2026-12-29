@@ -1,0 +1,31 @@
+{
+  "name": "dart-walkforward",
+  "language": "R",
+  "tech": [
+    "R",
+    "Backtesting",
+    "DuckDB SQL",
+    "targets",
+    "Time series",
+    "GitHub Actions"
+  ],
+  "targets": [
+    "backtesting",
+    "walk-forward out-of-sample testing",
+    "point-in-time data handling",
+    "transaction costs",
+    "risk metrics",
+    "time-series signal research"
+  ],
+  "bullets": [
+    "Built a walk-forward backtesting pipeline in R and DuckDB SQL over 385,704 hourly NYISO power prices, with 43 out-of-sample test windows and transaction costs",
+    "Showed a time-series signal failing out of sample: Sharpe fell from 1.04 in training to -0.45 after costs, with a $112,503 max drawdown at 1 MW per zone",
+    "Prevented look-ahead bias with point-in-time joins at the 5 a.m. bid deadline; found 0 of 1,461 same-day load forecasts were published in time to use"
+  ],
+  "summary": {
+    "what": "A backtest of whether recent gaps between day-ahead and real-time power prices in New York predict the next gap well enough to trade after costs.",
+    "how": "R functions run by a targets pipeline. DuckDB SQL joins each bid only to prices published before the deadline, then rolling 180-day training windows pick a threshold for the next 30 days.",
+    "hardest": "Making sure no decision used information from after the 5 a.m. bid deadline, and tracking down why two identical runs gave slightly different results because of floating point sums.",
+    "say": "I tested whether the recent day-ahead versus real-time price gap in New York power predicts the next one. It looked good in training, with a Sharpe near 1, but lost money out of sample after costs, mostly in the December 2022 storm. The main lesson was how much depends on using only what was known at bid time."
+  }
+}
