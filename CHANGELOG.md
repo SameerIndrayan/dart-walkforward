@@ -5,7 +5,7 @@
 ### Added
 
 - Third signal: the percent change in the load forecast from the same hour a week earlier. It makes $2.47 per MWh out of
-  sample after costs, but nearly all of that comes from 2022 and it loses money in 2023 and 2024.
+  sample after costs, but nearly all of that comes from 2022 and it loses money in 2023 and 2024. ([#26])
 - Second signal: the price gap in the same hour a week earlier. It loses $1.01 per MWh out of sample after costs, against
   $0.38 for the first signal. ([#25])
 - Signals are declared in one registry and each gets the same walk-forward test. `summary.csv` has a row per signal, and
