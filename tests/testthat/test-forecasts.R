@@ -18,6 +18,9 @@ local_forecast_zip <- function(saved, env = parent.frame()) {
   path
 }
 
+march_extract <- function() read_forecast_extract(repo_path("data", "extract", "forecasts_2024-03-08_2024-03-12.csv"))
+november_extract <- function() read_forecast_extract(repo_path("data", "extract", "forecasts_2024-11-01_2024-11-04.csv"))
+
 test_that("every forecast column lands on its price zone", {
   out <- parse_forecast(forecast_lines("03/01/2024 17:00"), unname(forecast_zone_map))
   # written out by hand and not taken from the map
@@ -87,6 +90,41 @@ test_that("the save time does not depend on the computers time zone", {
 test_that("a file with an odd name stops the reader", {
   path <- local_forecast_zip(c("notes.csv" = "2024-07-01 07:30:00"))
   expect_error(forecast_versions(path), "unexpected file name")
+})
+
+test_that("real spring forecasts have 23 hours in every version", {
+  f <- march_extract()
+  day <- f[delivery_date == as.Date("2024-03-10") & zone == "WEST"]
+  # files named march 8 9 and 10 are the ones in the sample that reach the 10th
+  expect_equal(day[, .N, by = first_day]$N, c(23, 23, 23))
+  expect_false(2L %in% day$hour_local)
+  # five files of six days less one hour in three of them times two zones
+  expect_equal(nrow(f), (5 * 6 * 24 - 3) * 2)
+})
+
+test_that("real fall forecasts have 25 hours in every version", {
+  f <- november_extract()
+  day <- f[delivery_date == as.Date("2024-11-03") & zone == "WEST"]
+  expect_equal(day[, .N, by = first_day]$N, c(25, 25, 25))
+  expect_equal(day[hour_local == 1L & first_day == as.Date("2024-11-03"), occurrence], 1:2)
+  # four files of six days plus one hour in three of them times two zones
+  expect_equal(nrow(f), (4 * 6 * 24 + 3) * 2)
+})
+
+test_that("real versions of one hour differ and come in save order", {
+  # read off the raw nyiso files for 5 pm in new york city on march 10
+  f <- march_extract()[delivery_date == as.Date("2024-03-10") & hour_local == 17L & zone == "N.Y.C."]
+  expect_equal(f$load_mw, c(5002, 5020, 5107))
+  # the zip says 08:40 07:20 and 07:30
+  expect_equal(format(f$saved_at), c("2024-03-07 08:41:00", "2024-03-08 07:21:00", "2024-03-09 07:31:00"))
+})
+
+test_that("real forecasts and prices join hour for hour on clock change days", {
+  key <- c("delivery_date", "hour_local", "occurrence", "zone")
+  prices <- read_extract(repo_path("data", "extract", "prices_2024-11-01_2024-11-04.csv"))
+  day <- as.Date("2024-11-03")
+  joined <- merge(prices[delivery_date == day], november_extract()[delivery_date == day & first_day == day], by = key)
+  expect_equal(nrow(joined), 25 * 2)
 })
 
 test_that("forecast days inside the holdout are dropped", {

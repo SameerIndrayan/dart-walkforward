@@ -87,6 +87,13 @@ test_that("a zone missing from every forecast counts all its hours", {
   expect_equal(forecast_failures(forecast_table("2024-06-01", 1), c("WEST", "NORTH"))[["missing_zone_hours"]], 144)
 })
 
+test_that("both committed forecast extracts pass", {
+  for (name in c("forecasts_2024-03-08_2024-03-12.csv", "forecasts_2024-11-01_2024-11-04.csv")) {
+    f <- read_forecast_extract(repo_path("data", "extract", name))
+    expect_true(all(check_forecasts(f, c("N.Y.C.", "WEST"))$failures == 0))
+  }
+})
+
 test_that("the run stops when forecast quality fails", {
   expect_error(require_forecast_quality(forecast_table("2024-06-01", 1)[-1], "WEST"), "forecast quality failed: missing_zone_hours 1")
   expect_error(require_forecast_quality(forecast_table("2024-06-01", 1)[0], "WEST"), "no forecast rows")
