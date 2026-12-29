@@ -39,6 +39,9 @@ config_targets <- list(
   tar_target(timing_cfg, cfg$timing),
   tar_target(signals_cfg, cfg$signals),
   tar_target(walkforward_cfg, cfg$walkforward),
+  tar_target(filter_cfg, cfg$volatility_filter),
+  # split off so new cutoff choices do not measure volatility again
+  tar_target(volatility_window, filter_cfg[c("lookback_days", "min_days")]),
   tar_target(execution_cfg, cfg$execution),
   tar_target(baseline_cfg, cfg$baseline)
 )
@@ -90,10 +93,26 @@ list(
     pattern = map(signal_table),
     iteration = "list"
   ),
+  tar_target(volatility_sql_file, "sql/volatility.sql", format = "file"),
+  # only prices go in so every signal shares one table
+  tar_target(
+    volatility,
+    build_volatility(checked_prices, volatility_window, timing_cfg$bid_deadline_hour, volatility_sql_file)
+  ),
+  tar_target(
+    filtered_backtest,
+    filter_signal(
+      signal_table, volatility, backtest, folds, filter_cfg$cutoff_quantiles,
+      execution_cfg$position_mw, execution_cfg$cost_per_mwh
+    ),
+    # each signal with its own finished backtest
+    pattern = map(signal_table, backtest),
+    iteration = "list"
+  ),
   tar_target(
     daily,
     compare_strategies(
-      stack_runs(backtest, "positions"), execution_cfg$position_mw,
+      stack_runs(c(backtest, filtered_backtest), "positions"), execution_cfg$position_mw,
       execution_cfg$cost_per_mwh, baseline_cfg$random_seed
     )
   ),
@@ -101,7 +120,7 @@ list(
   tar_target(summary_file, write_table(summary_table, file.path(out_dir, "summary.csv")), format = "file"),
   tar_target(
     trials_file,
-    write_table(stack_runs(backtest, "trials"), file.path(out_dir, "trials.csv")),
+    write_table(stack_runs(c(backtest, filtered_backtest), "trials"), file.path(out_dir, "trials.csv")),
     format = "file"
   ),
   tar_target(equity_file, plot_equity(daily, file.path(out_dir, "equity.png")), format = "file")

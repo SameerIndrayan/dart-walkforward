@@ -6,6 +6,11 @@ read_config <- function(path) {
   if (!cfg$data$source %in% c("raw", "extract")) stop("data source must be raw or extract")
   # yaml hands back a list when whole numbers and inf are mixed
   cfg$walkforward$thresholds <- as.numeric(unlist(cfg$walkforward$thresholds))
+  quantiles <- as.numeric(unlist(cfg$volatility_filter$cutoff_quantiles))
+  # no filter has to be a choice or the filter could never lose in training
+  if (!1 %in% quantiles) stop("cutoff_quantiles must include 1 which means no filter")
+  if (any(quantiles <= 0 | quantiles > 1) || anyDuplicated(quantiles)) stop("cutoff_quantiles must be different shares above 0 and up to 1")
+  cfg$volatility_filter$cutoff_quantiles <- quantiles
   cfg$execution$cost_per_mwh <- cfg$execution$fee_per_mwh + cfg$execution$slippage_per_mwh
   cfg
 }

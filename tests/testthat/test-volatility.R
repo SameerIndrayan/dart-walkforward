@@ -72,3 +72,98 @@ test_that("the leakage check catches volatility that peeks", {
   after <- volatility_for(wreck_late_prices(prices, day), 7, 3, peeking)[delivery_date == day, volatility]
   expect_true(all(before != after))
 })
+
+test_that("both sides go flat above the cutoff", {
+  # at the cutoff still trades and unknown volatility does not
+  expect_equal(stand_aside(c(1, -1, 1, -1, 1), c(2, 3, 3.01, 50, NA), 3), c(1, -1, 0, 0, 0))
+  # no filter keeps everything even with no history
+  expect_equal(stand_aside(c(1, -1), c(50, NA), Inf), c(1, -1))
+})
+
+test_that("the cutoff is a volatility seen in training", {
+  # sorted 1 2 3 10 so half is the second and three quarters is the third
+  expect_equal(training_cutoff(c(10, 2, NA, 1, 3), 0.5), 2)
+  expect_equal(training_cutoff(c(10, 2, NA, 1, 3), 0.75), 3)
+  # keeping all of training still means no cutoff
+  expect_equal(training_cutoff(c(10, 2, NA, 1, 3), 1), Inf)
+  expect_equal(training_cutoff(NA_real_, 0.5), Inf)
+})
+
+test_that("cutoff pick takes the best sharpe and filters less on a tie", {
+  scores <- function(sharpe) data.table(cutoff_quantile = c(0.5, 0.75, 1), train_sharpe = sharpe)
+  expect_equal(pick_cutoff(scores(c(1, 3, 2))), 0.75)
+  expect_equal(pick_cutoff(scores(c(3, 3, 2))), 0.75)
+  expect_equal(pick_cutoff(scores(c(0, 0, 0))), 1)
+  expect_equal(pick_cutoff(scores(rep(NA_real_, 3))), 1)
+})
+
+# one hour a day with four training days then a gap then three test days
+filter_example <- function() {
+  days <- as.Date("2024-01-01") + 0:7
+  # spreads less the 0.50 cost make training pnl 1 2 1 -21
+  spread <- c(1.5, 2.5, 1.5, -20.5, 0, 4, 4, 4)
+  table <- data.table(
+    strategy = "toy", delivery_date = days, hour_local = 1L, occurrence = 1L, zone = "WEST",
+    dam = 30 + spread, rt = 30, signal = 5
+  )
+  volatility <- table[, .(delivery_date, hour_local, occurrence, zone)]
+  volatility[, volatility := c(1, 2, 3, 10, 99, 3, 3.01, NA)]
+  folds <- make_folds("2024-01-01", "2024-01-08", train_days = 4, test_days = 3, embargo_days = 1)
+  # a finished first pass that settled on trading everything
+  run <- list(positions = data.table(fold = 1L, threshold = 0))
+  list(table = table, volatility = volatility, folds = folds, run = run)
+}
+
+filter_toy <- function(x) filter_signal(x$table, x$volatility, x$run, x$folds, c(0.5, 0.75, 1), 1, 0.5)
+
+test_that("the whole filter matches a hand worked example", {
+  out <- filter_toy(filter_example())
+  expect_equal(out$trials$cutoff, c(2, 3, Inf))
+  # cutoff 2 leaves 1 2 0 0 with mean 0.75 and variance 2.75 / 3
+  # cutoff 3 leaves 1 2 1 0 with mean 1 and variance 2 / 3
+  # no cutoff has 1 2 1 -21 with mean -4.25 and squared gaps adding to 374.75
+  by_hand <- c(0.75 / sqrt(2.75 / 3), 1 / sqrt(2 / 3), -4.25 / sqrt(374.75 / 3)) * sqrt(365)
+  expect_equal(out$trials$train_sharpe, by_hand)
+  expect_equal(out$trials$chosen, c(FALSE, TRUE, FALSE))
+  # test volatility is 3 then 3.01 then unknown so only the first day trades
+  expect_equal(out$positions$position_mw, c(1, 0, 0))
+  expect_equal(out$positions$cutoff, c(3, 3, 3))
+  expect_equal(unique(out$positions$strategy), "toy_filtered")
+})
+
+test_that("nothing outside the training days can move the cutoff", {
+  x <- filter_example()
+  before <- filter_toy(x)
+  later <- x$table$delivery_date > x$folds$train_end
+  x$table[later, `:=`(rt = rt + 1000, signal = -signal)]
+  x$volatility[later, volatility := 1000]
+  after <- filter_toy(x)
+  expect_equal(after$trials, before$trials)
+  expect_equal(after$positions$cutoff, before$positions$cutoff)
+  # the new volatility is over the old cutoff so every test day stands aside
+  expect_equal(after$positions$position_mw, c(0, 0, 0))
+  # and a training day does move it
+  x <- filter_example()
+  x$volatility[3, volatility := 4]
+  expect_equal(unique(filter_toy(x)$positions$cutoff), 4)
+})
+
+test_that("filtering only ever removes trades and leaves the rest as they were", {
+  prices <- sample_prices()
+  spec <- declared_signals(read_config(repo_path("config-extract.yml"))$signals)$lagged_dart
+  table <- build_signal(spec, prices, 5, repo_path(spec$sql))
+  folds <- make_folds("2024-03-01", "2024-03-31", 14, 5, 2)
+  run <- backtest_signal(table, folds, c(0, 1), 1, 0.4)
+  volatility <- volatility_for(prices, 7, 3)
+  # shuffled to check the lookup goes by key and not by position
+  set.seed(6)
+  half <- filter_signal(table, volatility[sample(.N)], run, folds, c(0.5, 1), 1, 0.4)
+  kept <- half$positions$position_mw != 0
+  expect_equal(half$positions$position_mw[kept], run$positions$position_mw[kept])
+  expect_equal(half$positions$threshold, run$positions$threshold)
+  # the no filter choice alone gives back the first pass
+  none <- filter_signal(table, volatility, run, folds, 1, 1, 0.4)
+  expect_equal(none$positions$position_mw, run$positions$position_mw)
+  expect_equal(none$trials$train_sharpe, run$trials[chosen == TRUE, train_sharpe])
+  expect_error(filter_signal(table, volatility[-1], run, folds, 1, 1, 0.4), "row for row")
+})
