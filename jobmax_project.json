@@ -18,9 +18,7 @@
     "time-series signal research"
   ],
   "bullets": [
-    "Built a walk-forward backtesting pipeline in R and DuckDB SQL over 385,704 hourly NYISO power prices, with 43 out-of-sample test windows and transaction costs",
-    "Showed a time-series signal failing out of sample: Sharpe fell from 1.04 in training to -0.45 after costs, with a $112,503 max drawdown at 1 MW per zone",
-    "Prevented look-ahead bias with point-in-time joins at the 5 a.m. bid deadline; found 0 of 1,461 same-day load forecasts were published in time to use"
+    "Built a walk-forward backtest in R and DuckDB over 385,704 NYISO power prices; Sharpe fell from 1.04 to -0.45"
   ],
   "summary": {
     "what": "A backtest of whether recent gaps between day-ahead and real-time power prices in New York predict the next gap well enough to trade after costs.",
