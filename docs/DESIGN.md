@@ -63,3 +63,4 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - The foundation uses 2021 to 2024 for research and keeps 2025 as the single holdout.
 - Each config section is its own target, and zones are split from the date range, so an edit reruns only the steps that use it.
 - Forecasts are kept as one row per zone, hour and version. The version is the day in the file name, and the save time is rounded up to the next minute because R's unzip drops the seconds.
+- The forecast for a bid comes from a DuckDB as-of join on save time (`sql/bid_forecast.sql`). It reads only the zone, day and hour of each bid, never the prices. A bid with no forecast in time stays in the table with a missing load.

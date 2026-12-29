@@ -6,7 +6,7 @@ All data comes from NYISO's public file server. There is no key or sign-in. File
 |---|---|---|
 | Day-ahead zonal prices | price you sell or buy at | https://mis.nyiso.com/public/csv/damlbmp/20240101damlbmp_zone_csv.zip |
 | Time-weighted hourly real-time zonal prices | price you settle at | https://mis.nyiso.com/public/csv/rtlbmp/20240101rtlbmp_zone_csv.zip |
-| ISO load forecast | read and checked, not used in a signal yet | https://mis.nyiso.com/public/csv/isolf/20240101isolf_csv.zip |
+| ISO load forecast | joined to each bid, not used in a signal yet | https://mis.nyiso.com/public/csv/isolf/20240101isolf_csv.zip |
 
 `Rscript scripts/fetch_data.R` downloads January 2021 to December 2024 into `data/raw/` (144 files). That folder is not
 committed. `data/checksums.csv` has the size and SHA-256 of every file I used, so you can tell if NYISO has changed one.
@@ -69,7 +69,16 @@ due. `Rscript scripts/check_forecast_timing.R` reads the save time stored in eac
   again later. Five of those missed by less than a minute. An earlier version of this page said 1,456 because the
   dropped seconds made those five look on time.
 
-A signal that uses the forecast therefore has to pick the newest file saved before the deadline, day by day.
+So `sql/bid_forecast.sql` picks the newest file saved before the deadline, day by day. For the 1,461 delivery days from
+2021 to 2024:
+
+| Forecast used | Delivery days |
+|---|---|
+| file named for the day before | 1,450 |
+| file named for two days before, because the newer one was late | 10 |
+| none, because the first file in the data came out after the deadline (1 January 2021) | 1 |
+
+The choice matters. The same-day file has a different load in 372,064 of the 385,440 zone-hours that have a forecast.
 
 ## Costs
 

@@ -15,6 +15,15 @@ signals_for <- function(prices, lookback = 3, min_days = 2) {
   build_signal_table(prices, lookback, min_days, 5, repo_path("sql", "lagged_dart.sql"))
 }
 
+bid_forecasts_for <- function(bids, forecasts) {
+  join_bid_forecasts(bids, forecasts, 5, repo_path("sql", "bid_forecast.sql"))
+}
+
+# one bid per real hour and zone
+bid_table <- function(days, zones = "WEST") {
+  hour_grid(as.Date(days))[, .(zone = zones), by = .(delivery_date, hour_local, occurrence)]
+}
+
 # made up forecast versions one per day each running six days
 forecast_table <- function(first, versions, zones = "WEST", load = 1000) {
   rbindlist(lapply(as.Date(first) + seq_len(versions) - 1L, function(day) {

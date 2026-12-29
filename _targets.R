@@ -47,10 +47,17 @@ list(
   config_targets,
   price_targets,
   tar_target(checked_prices, require_quality(prices, zones)),
-  # nothing trades on these yet but a bad file should stop the run now
   tar_target(
     checked_forecasts,
     drop_holdout(require_forecast_quality(forecasts, zones), data_cfg$holdout_start)
+  ),
+  # only the keys so a corrected price does not redo the forecast join
+  tar_target(bids, checked_prices[, .(delivery_date, hour_local, occurrence, zone)]),
+  tar_target(forecast_sql_file, "sql/bid_forecast.sql", format = "file"),
+  # no signal reads this yet
+  tar_target(
+    bid_forecasts,
+    join_bid_forecasts(bids, checked_forecasts, timing_cfg$bid_deadline_hour, forecast_sql_file)
   ),
   tar_target(sql_file, "sql/lagged_dart.sql", format = "file"),
   tar_target(

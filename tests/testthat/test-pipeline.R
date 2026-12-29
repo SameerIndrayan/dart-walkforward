@@ -105,8 +105,9 @@ test_that("a changed month reruns that month and what comes after it", {
   write_month("2024-02-01", dam = 33)
   expect_setequal(run_pipeline(), c(
     "dam_zip:2024-02", "rt_zip:2024-02", "prices:2024-02",
-    "checked_prices", "signal_table", "folds", "backtest", "trials_file", report_steps
+    "checked_prices", "bids", "signal_table", "folds", "backtest", "trials_file", report_steps
   ))
+  # bids has the same keys as before so the forecast join above is skipped
   after <- targets::tar_read(checked_prices)
   # 29 days of 24 hours moved and nothing else did
   expect_equal(sum(before$dam != after$dam), 29 * 24)
@@ -117,11 +118,16 @@ test_that("a changed forecast month never reaches the backtest", {
   local_pipeline()
   run_pipeline()
   write_forecast_month("2024-02-01", load = 1100)
-  expect_setequal(run_pipeline(), c("forecast_zip:2024-02", "forecasts:2024-02", "checked_forecasts"))
+  expect_setequal(run_pipeline(), c(
+    "forecast_zip:2024-02", "forecasts:2024-02", "checked_forecasts", "bid_forecasts"
+  ))
   after <- targets::tar_read(checked_forecasts)
   # 2024 is a leap year so february has 29 files
   expect_equal(after[load_mw == 1100, uniqueN(first_day)], 29)
   expect_equal(unique(month(after[load_mw == 1100, first_day])), 2)
+  joined <- targets::tar_read(bid_forecasts)
+  # the feb 1 bid still uses the jan 31 file and the mar 1 bid uses the feb 29 file
+  expect_equal(range(joined[load_mw == 1100, delivery_date]), as.Date(c("2024-02-02", "2024-03-01")))
 })
 
 test_that("a new cost keeps prices signals and folds", {

@@ -19,7 +19,8 @@ money after costs. Two things make it easy to fool yourself:
 
 1. Load four years (2021 to 2024) of hourly day-ahead and real-time prices for 11 load zones.
 2. Stop the run if any zone-hour is missing or repeated. Days with 23 or 25 hours are handled. NYISO's daily load
-   forecasts are read and checked the same way, each with the time it was saved. No signal uses them yet.
+   forecasts are read and checked the same way, each with the time it was saved. Every bid is
+   joined to the newest forecast saved before its deadline. No signal uses that forecast yet.
 3. For each zone and hour, average DART over the last 28 days that were fully published before the bid deadline.
    For delivery on day D that window ends on D-2.
 4. Every 30 days, look at the previous 180 days and choose how big the signal has to be before trading. The choices are
@@ -43,6 +44,8 @@ flowchart LR
   A --> L[forecast parser]
   X --> L
   L --> M[forecast quality check]
+  M -->|DuckDB as-of join| N[forecast known at bid time]
+  D -->|zone-hours to bid on| N
   D -->|DuckDB SQL| E[point-in-time signal]
   E --> F[walk-forward folds]
   F --> G[execution and costs]
@@ -51,16 +54,17 @@ flowchart LR
 ```
 
 `targets` runs these steps and skips the ones whose inputs did not change. Each box is one file in `R/`. The
-point-in-time join is in `sql/lagged_dart.sql`.
+point-in-time joins are in `sql/lagged_dart.sql` (prices) and `sql/bid_forecast.sql` (forecasts).
 
 Each section of `config.yml` is tracked separately, so an edit reruns only the steps that use it:
 
 | Change | What reruns |
 |---|---|
 | one monthly price file | that month, then everything after the quality check |
-| one monthly forecast file | that month and the forecast check |
+| one monthly forecast file | that month, the forecast check and the forecast join |
 | `last_month` moved later | the new months, then everything after the quality checks |
-| `signal` or `timing` | signal, folds, backtest and results |
+| `signal` | signal, folds, backtest and results |
+| `timing` | the same, plus the forecast join |
 | `walkforward` | folds, backtest and results |
 | `execution` (size and costs) | backtest and results |
 | `baseline` | results only |
@@ -125,6 +129,6 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
 - Prices are the ones NYISO posts today. If an old price was corrected later, the backtest sees the corrected one.
 
 - Ten of the 1,461 forecast files carry a save time after the next day's bid deadline. If NYISO only saved them again,
-  the first time is lost, so they count as late even if traders had an earlier copy.
+  the first time is lost, so they count as late even if traders had an earlier copy. Those ten bids use the file from the day before.
 
 Data source and terms are in [docs/DATA.md](docs/DATA.md).
