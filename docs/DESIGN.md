@@ -1,0 +1,57 @@
+# Design: dart-walkforward
+
+## Problem
+In New York's wholesale power market, the same megawatt-hour has a day-ahead price and a real-time price. A virtual trader bets on the gap between them (DART, day-ahead minus real-time) in a given zone and hour, and must commit before the day-ahead market closes.
+
+The question is whether any simple time-series signal predicts that gap well enough to make money after fees, without using information that did not exist at bid time, and after counting every variant that was tried. Rare price spikes can erase months of small gains, so average return alone misleads.
+
+The project is a scheduled R pipeline that loads NYISO price and load-forecast files and runs walk-forward backtests under transaction costs. It also writes each new day's positions to an append-only ledger before the outcome is known, so the forward record cannot be tuned after the fact. A finding that no signal survives costs is a valid result and is reported as such.
+
+Target roles: Quantitative research intern (e.g. Schonfeld, job 11289), and also data science, research analyst and quantitative analyst internships. It shows backtesting: point-in-time data handling, walk-forward out-of-sample testing, transaction costs, risk metrics and overfitting control.
+
+## Data (real, public)
+- NYISO day-ahead zonal LBMP (monthly zip of daily CSVs; change the yyyymm01 date for other months): http://mis.nyiso.com/public/csv/damlbmp/20240101damlbmp_zone_csv.zip (Publicly posted by NYISO with no key or sign-in. No open licence; use is subject to NYISO's website legal notice. Raw files are downloaded by the pipeline and not committed.)
+- NYISO time-weighted hourly real-time zonal LBMP: http://mis.nyiso.com/public/csv/rtlbmp/20240101rtlbmp_zone_csv.zip (Same NYISO website terms; not redistributed.)
+- NYISO ISO load forecast, archived by publication date: http://mis.nyiso.com/public/csv/isolf/20240101isolf_csv.zip (Same NYISO website terms; not redistributed.)
+
+Project type: orchestrated-elt-job
+
+## Architecture
+simulation-engine; UI: static-published-report; stack: R, targets (pipeline orchestration and caching), cron or launchd (local daily schedule), DuckDB (R client, SQL for the point-in-time joins), data.table, glmnet, ggplot2, R Markdown (self-contained HTML tear sheet), testthat, renv
+
+## Modules
+- ingest: download monthly NYISO zips, cache them, record checksums, and handle daylight-saving days with 23 or 25 hours
+- quality: check for missing hours, duplicate zone-hours and schema changes, and stop the run on failure
+- pointintime: build features using only data published before the day-ahead bid deadline, with a conservative load-forecast vintage and lagged real-time prices
+- signals: a small set of pre-declared signals (lagged DART mean by hour, same hour last week, load-forecast change, volatility filter, ridge regression)
+- walkforward: rolling train, validate and test windows with an embargo and a final holdout period that is opened once
+- execution: turn signals into virtual supply or demand positions with size limits, per-MWh fees and a cost sweep, assuming a price taker
+- risk: daily profit and loss, drawdown, tail loss, exposure by zone and hour, and the effect of removing the best and worst days
+- overfit: log every configuration tried, compute the deflated Sharpe ratio and the probability of backtest overfitting, and bootstrap by blocks of days
+- ledger: scheduled job that appends tomorrow's frozen positions with a hash chain and scores them once prices are published
+- report: render the tear sheet and write up what failed; docs/HOW_IT_WORKS.md explains each step
+
+## Results to measure
+- Net profit per MWh traded after costs, out of sample
+- Annualised Sharpe ratio of daily net profit and loss, with a block-bootstrap confidence interval
+- Maximum drawdown in dollars for a fixed 1 MW position limit
+- 95 percent daily expected shortfall and worst single day
+- Hit rate and turnover
+- Break-even cost per MWh at which the edge disappears
+- In-sample to out-of-sample Sharpe decay
+- Deflated Sharpe ratio and probability of backtest overfitting across all logged trials
+- Comparison with two baselines: always sell day-ahead, and random direction
+
+## Tests
+- Hand-calculated profit for a four-hour example, checking both signs (virtual supply earns day-ahead minus real-time) and fees
+- Leakage test: changing any price published after the bid deadline must leave that day's positions unchanged
+- Walk-forward windows never overlap between training and test, and the embargo is respected
+- Spring-forward and fall-back days produce the correct hour counts and joins
+- Drawdown, Sharpe and expected shortfall match values worked by hand on short series
+- A planted synthetic signal is recovered, and pure noise yields no significant deflated Sharpe ratio (synthetic data used only in tests)
+- Ledger hash chain detects an edited or back-dated row
+- The targets pipeline rebuilds only the affected steps when one month of input changes
+
+## Demo
+A one-page tear sheet built from real NYISO data. It shows cumulative net profit for each signal and baseline, with training, test and holdout periods shaded. Beside it are a drawdown chart, a zone-by-hour heatmap of the spread, and a curve of Sharpe ratio against assumed cost. A table lists every configuration tried with its in-sample and out-of-sample results and its deflated Sharpe ratio. A final panel shows the forward ledger since the first real run, however short it is.
+

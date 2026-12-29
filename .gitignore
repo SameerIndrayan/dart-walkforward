@@ -1,0 +1,11 @@
+.tools/
+.jobmax_issues.json
+data/raw/
+_targets/
+output/
+renv/library/
+renv/staging/
+.Rhistory
+.RData
+.DS_Store
+Rplots.pdf
