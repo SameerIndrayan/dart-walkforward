@@ -6,6 +6,8 @@
 
 - Load forecasts are read as one row per zone, hour and forecast version, with the time each version was saved. The run
   stops if a forecast is incomplete. ([#23])
+- Every bid is matched to the newest load forecast saved before its deadline. When a file came out late, the bid uses
+  the version before it. No signal reads these forecasts yet, so the results are unchanged.
 
 ### Changed
 

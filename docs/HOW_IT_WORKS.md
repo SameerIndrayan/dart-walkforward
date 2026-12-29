@@ -40,7 +40,29 @@ So every version is kept, each with its save time.
 The save time comes from the zip file. R shows it without seconds, which hid a small leak: a file saved at 5:00:18 looked
 like 5:00, which would pass a 5 a.m. deadline. The code rounds up to the next minute instead.
 
-No signal uses forecasts yet. For now they are read, checked and stored.
+## Picking the forecast for a bid
+
+An ordinary join needs equal keys. Here the bid has a deadline and the forecast has a save time, and the two are never
+equal. An as-of join handles this: among the versions for the same zone, day and hour, it takes the newest one with
+`saved_at <= bid_deadline`. DuckDB has this built in as `ASOF JOIN`, and the query is `sql/bid_forecast.sql`.
+
+Usually the answer is the file named for the day before delivery. Simply always taking that file would be wrong on ten
+days. For example, the bid for 28 April 2024 was due on 27 April at 5:00:
+
+| File named for | Saved at | In time? |
+|---|---|---|
+| 26 April | 25 April, 8:16 a.m. | yes, and it is the newest that is |
+| 27 April | 27 April, 5:01 a.m. | no |
+
+So that bid uses the 26 April file. If no version was in time, the bid stays in the table with a missing load, so it is
+easy to see and count.
+
+The leakage test in `tests/testthat/test-bid-forecasts.R` takes real forecasts and a made-up rule: sell if the load is
+above a fixed level, buy if below. It then mirrors every forecast saved after the deadline around that level, so any
+position that used one would flip. None do. A second test mirrors the forecast that was in time, and every position
+flips. I also moved the deadline in the query a day later to check the test itself, and it failed as it should.
+
+No signal uses the joined forecast yet.
 
 ## The signal
 
