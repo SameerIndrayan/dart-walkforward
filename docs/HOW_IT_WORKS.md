@@ -18,9 +18,12 @@ not exist yet. The last full day you know is Monday.
 Every price row gets an `available_at` time, and every delivery day gets a `bid_deadline`. The SQL join only accepts
 history where `available_at <= bid_deadline`.
 
-Two tests check this. One changes every price from the day before delivery onward and expects the position to stay the
-same. The other changes a price that was known in time and expects the signal to move. The second one matters because a
-signal that ignored all its inputs would pass the first.
+Two tests check this, and both run on every signal in the registry. One changes every price from the day before delivery
+onward and expects the position to stay the same. The other changes the prices that were known in time and expects the
+signal to move. The second one matters because a signal that ignored all its inputs would pass the first.
+
+A third test checks the check. It deletes the `available_at` rule from the lagged DART query and confirms that the
+signal then moves when late prices change.
 
 ## Forecast versions
 
@@ -64,14 +67,38 @@ flips. I also moved the deadline in the query a day later to check the test itse
 
 No signal uses the joined forecast yet.
 
-## The signal
+## The signals
 
-For one zone and hour, average the last 28 known DART values. If 5 p.m. in WEST has been $3 cheaper in real time, the
-signal is +3 and the trade is to sell day-ahead.
+A signal is a guess at tomorrow's DART in dollars, for one zone and hour. Positive means sell day-ahead, negative means
+buy.
+
+**Lagged DART** averages the last 28 known values. If 5 p.m. in WEST has been $3 cheaper in real time, the signal is +3
+and the trade is to sell day-ahead.
+
+**Same hour last week** copies one value from seven days before. Power use follows the working week, so a Wednesday may
+look more like last Wednesday than like Monday. For 5 p.m. on 20 March 2024 in New York City it looks at 13 March, when
+the day-ahead price was $23.93 and the real-time price was $18.06. The signal is 23.93 - 18.06 = +5.87.
+
+If last week had no such hour, there is no signal and no trade. That happens at 2 a.m. a week after the March clock
+change.
+
+## Declaring signals first
+
+If you try twenty signals and report the best one, it will look good by luck. So each signal is written down before it
+is run:
+
+- `R/signals.R` has the registry: a name, a function, its SQL file and the settings it needs.
+- `config.yml` has one fixed value for each setting. A list of values is refused, because trying several would be tuning.
+
+The run stops if a signal is in the registry but not the config, or the other way round. So a signal cannot be left out
+of the results by accident, and the leakage tests pick up a new one without being edited.
+
+Every signal returns the same columns and goes through the same walk-forward code on the same test windows. The only
+thing chosen from data is the trading threshold, described next. `trials.csv` keeps every signal and threshold tried.
 
 ## Walk-forward testing
 
-The signal needs one setting: how large it has to be before it is worth trading. Choosing it on all the data and then
+One setting is left to choose for each signal: how large it has to be before it is worth trading. Choosing it on all the data and then
 reporting results on the same data would be cheating, so the code moves through time:
 
 ```
@@ -83,7 +110,7 @@ In each training window it tries $0, $1, $2, $5 and "never trade", and keeps the
 next 30 days are traded with that choice. All the test windows joined together make the reported result.
 
 "Never trade" is on the list on purpose. If nothing worked in training, the honest choice is to stay out. That happened
-in 14 of the 43 windows.
+in 14 of the 43 windows for lagged DART and 27 of 43 for same hour last week.
 
 ## Clock changes
 
@@ -110,9 +137,11 @@ so a real 23 hour day passes and a missing hour does not.
 passed one big `cfg` object to every step, so changing the cost looked like a change to everything and all 48 months of
 prices were read again.
 
-Now each section of the config is its own small step (`signal_cfg`, `execution_cfg` and so on). After an edit all of
+Now each section of the config is its own small step (`signals_cfg`, `execution_cfg` and so on). After an edit all of
 them are looked at again, which takes no real time, but only the edited one gets a new value. Steps that use the other
 sections see the same input as before and are skipped.
+
+Each signal is its own branch, so changing the settings of one does not rebuild or retest the other.
 
 The cost still reruns the backtest, not just the final table. The trading threshold is picked on training profit after
 costs, so a new cost can pick a different threshold.

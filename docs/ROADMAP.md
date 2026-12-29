@@ -13,11 +13,13 @@
 - a config change reruns only the steps that use that part of the config
 - load forecasts are read as versions with their save time, and checked
 - every bid is joined to the newest forecast saved before its deadline
+- signals are declared in a registry and share one walk-forward and one leakage test
+- second signal: same hour last week
 
 ## Next, in this order
 
 1. Add the forecast-change signal.
-2. Add the other signals: same hour last week, a volatility filter and ridge regression.
+2. Add the other signals: a volatility filter and ridge regression.
 3. Log every configuration tried, then measure overfitting: deflated Sharpe, probability of backtest overfitting, and
    block-bootstrap intervals.
 4. Cost sweep, break-even cost, exposure by zone and hour, and results without the best and worst days.

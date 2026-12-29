@@ -64,3 +64,6 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - Each config section is its own target, and zones are split from the date range, so an edit reruns only the steps that use it.
 - Forecasts are kept as one row per zone, hour and version. The version is the day in the file name, and the save time is rounded up to the next minute because R's unzip drops the seconds.
 - The forecast for a bid comes from a DuckDB as-of join on save time (`sql/bid_forecast.sql`). It reads only the zone, day and hour of each bid, never the prices. A bid with no forecast in time stays in the table with a missing load.
+- Signals live in a registry (`R/signals.R`) with a name, function, SQL file and setting names. The fixed values stay in
+  the config because the small sample needs shorter windows. The run stops unless both list the same signals.
+- Test windows are built from the days in the price data and not from a signal, so every signal is scored on the same rows.
