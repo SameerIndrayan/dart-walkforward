@@ -67,3 +67,7 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - Signals live in a registry (`R/signals.R`) with a name, function, SQL file and setting names. The fixed values stay in
   the config because the small sample needs shorter windows. The run stops unless both list the same signals.
 - Test windows are built from the days in the price data and not from a signal, so every signal is scored on the same rows.
+- Load forecast change compares the forecast each day's own bid could see, not the newest one for the older day, so both
+  sides are about equally old. It is a percent so large and small zones share the threshold list, and more load means buy.
+- A signal says in the registry whether it uses the forecast. Only then does its table get a load column, so a price signal
+  cannot read it and does not rerun when a forecast file changes.
