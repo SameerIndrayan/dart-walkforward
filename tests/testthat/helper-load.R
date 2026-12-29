@@ -14,3 +14,14 @@ flat_prices <- function(first, days, zones = "WEST", dam = 30, rt = 30) {
 signals_for <- function(prices, lookback = 3, min_days = 2) {
   build_signal_table(prices, lookback, min_days, 5, repo_path("sql", "lagged_dart.sql"))
 }
+
+# made up forecast versions one per day each running six days
+forecast_table <- function(first, versions, zones = "WEST", load = 1000) {
+  rbindlist(lapply(as.Date(first) + seq_len(versions) - 1L, function(day) {
+    day <- as.Date(day, origin = "1970-01-01")
+    out <- hour_grid(day + 0:5)[, .(zone = zones), by = .(delivery_date, hour_local, occurrence)]
+    # saved at 7:30 the morning before like a normal file
+    saved <- as.POSIXct(paste(day - 1L, "07:30:00"), tz = market_tz)
+    data.table(first_day = day, saved_at = saved, out, load_mw = load)
+  }))
+}
