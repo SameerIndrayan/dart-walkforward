@@ -88,7 +88,7 @@ test_that("a zone missing from every forecast counts all its hours", {
 })
 
 test_that("both committed forecast extracts pass", {
-  for (name in c("forecasts_2024-03-08_2024-03-12.csv", "forecasts_2024-11-01_2024-11-04.csv")) {
+  for (name in c("forecasts_2024-03-01_2024-03-31.csv", "forecasts_2024-11-01_2024-11-04.csv")) {
     f <- read_forecast_extract(repo_path("data", "extract", name))
     expect_true(all(check_forecasts(f, c("N.Y.C.", "WEST"))$failures == 0))
   }

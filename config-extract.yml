@@ -1,7 +1,7 @@
 data:
   source: extract
   extract: data/extract/prices_2024-03-01_2024-03-31.csv
-  forecast_extract: data/extract/forecasts_2024-03-08_2024-03-12.csv # five versions named by first day
+  forecast_extract: data/extract/forecasts_2024-03-01_2024-03-31.csv # one version per day named by its first day
   first_month: 2024-03-01
   last_month: 2024-03-01
   holdout_start: 2025-01-01 # nothing on or after this day is loaded yet
@@ -14,11 +14,13 @@ signals: # one fixed value per setting and nothing here is tuned
     min_days: 3
   same_hour_last_week:
     days_back: 7
+  forecast_change:
+    days_back: 7 # same weekday so the work week cancels out
 walkforward:
   train_days: 14
   test_days: 5
   embargo_days: 2
-  thresholds: [0, 1, 2, 5, .inf] # dead bands in dollars per mwh and inf means never trade
+  thresholds: [0, 1, 2, 5, .inf] # dead bands in dollars per mwh or percent for forecast_change and inf means never trade
 execution:
   position_mw: 1
   fee_per_mwh: 0.1333 # nyiso 2024 rate schedule 1 for virtual trades

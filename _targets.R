@@ -54,7 +54,6 @@ list(
   # only the keys so a corrected price does not redo the forecast join
   tar_target(bids, checked_prices[, .(delivery_date, hour_local, occurrence, zone)]),
   tar_target(forecast_sql_file, "sql/bid_forecast.sql", format = "file"),
-  # no signal reads this yet
   tar_target(
     bid_forecasts,
     join_bid_forecasts(bids, checked_forecasts, timing_cfg$bid_deadline_hour, forecast_sql_file)
@@ -62,10 +61,17 @@ list(
   # one branch per signal so editing one leaves the others alone
   tar_target(signal_spec, declared_signals(signals_cfg), iteration = "list"),
   tar_target(signal_sql, signal_spec$sql, pattern = map(signal_spec), format = "file"),
+  # its own step so a new forecast stops here for signals that only use prices
+  tar_target(
+    signal_rows,
+    signal_input(signal_spec, checked_prices, bid_forecasts),
+    pattern = map(signal_spec),
+    iteration = "list"
+  ),
   tar_target(
     signal_table,
-    build_signal(signal_spec, checked_prices, timing_cfg$bid_deadline_hour, signal_sql),
-    pattern = map(signal_spec, signal_sql)
+    build_signal(signal_spec, signal_rows, timing_cfg$bid_deadline_hour, signal_sql),
+    pattern = map(signal_spec, signal_rows, signal_sql)
   ),
   tar_target(
     folds,

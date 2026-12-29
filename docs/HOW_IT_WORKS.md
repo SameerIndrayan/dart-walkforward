@@ -19,11 +19,12 @@ Every price row gets an `available_at` time, and every delivery day gets a `bid_
 history where `available_at <= bid_deadline`.
 
 Two tests check this, and both run on every signal in the registry. One changes every price from the day before delivery
-onward and expects the position to stay the same. The other changes the prices that were known in time and expects the
+onward, and every load forecast saved after the deadline, and expects the position to stay the same. The other changes the prices and forecasts that were known in time and expects the
 signal to move. The second one matters because a signal that ignored all its inputs would pass the first.
 
-A third test checks the check. It deletes the `available_at` rule from the lagged DART query and confirms that the
-signal then moves when late prices change.
+Two more tests check the check. One deletes the `available_at` rule from the lagged DART query and confirms that the
+signal then moves when late prices change. The other lets the forecast join look one day too far ahead and confirms that
+the load signal moves when late forecasts change.
 
 ## Forecast versions
 
@@ -65,7 +66,7 @@ above a fixed level, buy if below. It then mirrors every forecast saved after th
 position that used one would flip. None do. A second test mirrors the forecast that was in time, and every position
 flips. I also moved the deadline in the query a day later to check the test itself, and it failed as it should.
 
-No signal uses the joined forecast yet.
+The load forecast change signal below uses this joined forecast.
 
 ## The signals
 
@@ -81,6 +82,42 @@ the day-ahead price was $23.93 and the real-time price was $18.06. The signal is
 
 If last week had no such hour, there is no signal and no trade. That happens at 2 a.m. a week after the March clock
 change.
+
+**Load forecast change** does not look at prices at all. It asks whether tomorrow needs more power than the same hour a
+week ago. This is the real example for 5 p.m. on 20 March 2024 in New York City:
+
+| Delivery day | Bid due | Newest forecast in time | Forecast load |
+|---|---|---|---|
+| 13 March | 12 March, 5 a.m. | file named for 12 March | 5,444 MW |
+| 20 March | 19 March, 5 a.m. | file named for 19 March | 5,562 MW |
+
+Load is up 118 MW, and 118 / 5,444 = 2.17%. The signal is -2.17, so the trade is to buy day-ahead.
+
+Why buy? When demand is high, the power plants still available are expensive ones, so a small surprise can push the
+real-time price up a lot. A buyer day-ahead gets paid that real-time price. This is a guess about direction, and it was
+fixed before the signal was run. The opposite guess was not tried.
+
+Three choices matter here:
+
+- It compares with a week ago and not yesterday, because weekends usually need less power than weekdays.
+- For 13 March it uses the forecast from 12 March, not a later and better one. Both forecasts are then about the same
+  age, so the difference is a change in load and not a change in forecast quality.
+- It is a percentage. 100 MW is small in New York City and large in WEST. So for this signal a threshold of 5 means 5%,
+  not $5.
+
+If either forecast is missing there is no trade.
+
+## Reading the load signal's result
+
+The total is $392,697 with a Sharpe of 1.34, so the first thing to do is doubt it. I checked three things:
+
+- **Is it a leak?** No bid used a forecast saved after its deadline. I also rebuilt the signal and the profit with
+  separate code, and both matched.
+- **Is it a few days?** Yes, mostly. 24 December 2022 alone made $130,665. Without the best 20 of 1,279 days, $6,477 is left.
+- **Is it steady?** No. 2022 made $406,120, and 2023 and 2024 both lost money.
+
+So the signal caught a few large price spikes, mostly in 2022. That may be a real effect, but a handful of events is too
+few to be sure.
 
 ## Declaring signals first
 
@@ -110,7 +147,7 @@ In each training window it tries $0, $1, $2, $5 and "never trade", and keeps the
 next 30 days are traded with that choice. All the test windows joined together make the reported result.
 
 "Never trade" is on the list on purpose. If nothing worked in training, the honest choice is to stay out. That happened
-in 14 of the 43 windows for lagged DART and 27 of 43 for same hour last week.
+in 14 of the 43 windows for lagged DART, 27 for same hour last week and 14 for load forecast change.
 
 ## Clock changes
 
@@ -141,7 +178,8 @@ Now each section of the config is its own small step (`signals_cfg`, `execution_
 them are looked at again, which takes no real time, but only the edited one gets a new value. Steps that use the other
 sections see the same input as before and are skipped.
 
-Each signal is its own branch, so changing the settings of one does not rebuild or retest the other.
+Each signal is its own branch, so changing the settings of one does not rebuild or retest the others. A new forecast file
+only reruns the signal that uses forecasts.
 
 The cost still reruns the backtest, not just the final table. The trading threshold is picked on training profit after
 costs, so a new cost can pick a different threshold.

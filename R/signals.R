@@ -5,12 +5,21 @@ signal_registry <- function() {
       label = "Lagged DART signal",
       fun = build_signal_table,
       sql = "sql/lagged_dart.sql",
+      uses_forecast = FALSE,
       settings = c("lookback_days", "min_days")
     ),
     same_hour_last_week = list(
       label = "Same hour last week",
       fun = build_signal_table,
       sql = "sql/same_hour_last_week.sql",
+      uses_forecast = FALSE,
+      settings = "days_back"
+    ),
+    forecast_change = list(
+      label = "Load forecast change",
+      fun = build_signal_table,
+      sql = "sql/forecast_change.sql",
+      uses_forecast = TRUE,
       settings = "days_back"
     )
   )
@@ -32,8 +41,19 @@ declared_signals <- function(signals_cfg, registry = signal_registry()) {
     single <- vapply(settings, function(x) is.numeric(x) && length(x) == 1 && x >= 1 && x == round(x), logical(1))
     if (!all(single)) stop(name, " settings must each be one whole number of at least 1")
     # no function in here since targets hashes this to decide what reruns
-    list(name = name, sql = registry[[name]]$sql, settings = settings)
+    list(name = name, sql = registry[[name]]$sql, uses_forecast = registry[[name]]$uses_forecast, settings = settings)
   })
+}
+
+# prices for every signal and the load known at bid time only for the ones that declared it
+signal_input <- function(spec, prices, bid_forecasts) {
+  # a price signal gets the same table back so a new forecast does not rebuild it
+  if (!spec$uses_forecast) return(prices)
+  key <- c("delivery_date", "hour_local", "occurrence", "zone")
+  out <- merge(prices, bid_forecasts[, c(key, "load_mw"), with = FALSE], by = key)
+  # a missing load is fine but a missing or doubled row is not
+  if (nrow(out) != nrow(prices)) stop("bid forecasts do not match the prices row for row")
+  out[]
 }
 
 build_signal <- function(spec, prices, deadline_hour, sql_path = spec$sql, registry = signal_registry()) {

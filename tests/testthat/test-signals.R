@@ -2,8 +2,13 @@ sample_prices <- function() read_extract(repo_path("data", "extract", "prices_20
 # the settings the sample run uses
 sample_specs <- function() declared_signals(read_config(repo_path("config-extract.yml"))$signals)
 
-signal_on <- function(spec, prices, day, sql_path = repo_path(spec$sql)) {
-  build_signal(spec, prices, 5, sql_path)[delivery_date == day]
+sample_forecasts <- function() read_forecast_extract(repo_path("data", "extract", "forecasts_2024-03-01_2024-03-31.csv"))
+
+# same two joins as the pipeline so a leak in either one shows
+signal_on <- function(spec, prices, forecasts, day, sql_path = repo_path(spec$sql), join = bid_forecasts_for) {
+  bids <- prices[, .(delivery_date, hour_local, occurrence, zone)]
+  rows <- signal_input(spec, prices, join(bids, forecasts))
+  build_signal(spec, rows, 5, sql_path)[delivery_date == day]
 }
 
 # wreck everything from the day before delivery onward since none of it is out at 5 am
@@ -11,31 +16,44 @@ wreck_late_prices <- function(prices, day) {
   copy(prices)[delivery_date >= day - 1L, `:=`(dam = dam + 500, rt = rt - 900)]
 }
 
+# push every forecast saved after the deadline far up in one zone and far down in the other
+wreck_late_forecasts <- function(forecasts, day) {
+  copy(forecasts)[saved_at > bid_deadline(day), load_mw := load_mw * fifelse(zone == "WEST", 3, 0.2)]
+}
+
 # march 12 has the 23 hour day in its history and the 17th has it exactly a week back
 leakage_days <- as.Date(c("2024-03-12", "2024-03-17", "2024-03-20", "2024-03-31"))
 
 # new signals are picked up from the registry without touching these two tests
 for (spec in sample_specs()) {
-  test_that(paste("prices published after the deadline cannot move", spec$name), {
+  test_that(paste("nothing published after the deadline can move", spec$name), {
     prices <- sample_prices()
+    forecasts <- sample_forecasts()
+    sides <- c()
     for (i in seq_along(leakage_days)) {
       day <- leakage_days[i]
-      before <- signal_on(spec, prices, day)
-      after <- signal_on(spec, wreck_late_prices(prices, day), day)
+      before <- signal_on(spec, prices, forecasts, day)
+      after <- signal_on(spec, wreck_late_prices(prices, day), wreck_late_forecasts(forecasts, day), day)
       expect_identical(after$signal, before$signal)
       expect_identical(signal_to_position(after$signal, 1), signal_to_position(before$signal, 1))
-      # both sides are traded so the check is not passing on a constant
-      expect_true(all(c(-1, 1) %in% signal_to_position(before$signal, 0)))
+      sides <- c(sides, signal_to_position(before$signal, 0))
     }
+    # both sides are traded so the check is not passing on a constant
+    # over all four days since a cold day can lift the forecast in every hour
+    expect_true(all(c(-1, 1) %in% sides))
   })
 
-  test_that(paste("prices known in time do move", spec$name), {
+  test_that(paste("inputs known in time do move", spec$name), {
     # without this the leakage test could pass on a signal that ignores everything
     prices <- sample_prices()
+    forecasts <- sample_forecasts()
     for (i in seq_along(leakage_days)) {
       day <- leakage_days[i]
-      before <- signal_on(spec, prices, day)$signal
-      after <- signal_on(spec, copy(prices)[delivery_date <= day - 2L, dam := dam * 2 + 7], day)$signal
+      before <- signal_on(spec, prices, forecasts, day)$signal
+      new_prices <- copy(prices)[delivery_date <= day - 2L, dam := dam * 2 + 7]
+      # only the forecasts for this day so the change from last week has to move
+      new_forecasts <- copy(forecasts)[saved_at <= bid_deadline(day) & delivery_date == day, load_mw := load_mw * 1.5]
+      after <- signal_on(spec, new_prices, new_forecasts, day)$signal
       expect_true(all(after[!is.na(before)] != before[!is.na(before)]))
     }
   })
@@ -50,8 +68,25 @@ test_that("the leakage check catches a signal that peeks", {
   peeking <- withr::local_tempfile(lines = sql[!guard], fileext = ".sql")
   prices <- sample_prices()
   day <- as.Date("2024-03-20")
-  before <- signal_on(spec, prices, day, peeking)
-  after <- signal_on(spec, wreck_late_prices(prices, day), day, peeking)
+  before <- signal_on(spec, prices, sample_forecasts(), day, peeking)
+  after <- signal_on(spec, wreck_late_prices(prices, day), sample_forecasts(), day, peeking)
+  expect_true(all(before$signal != after$signal))
+})
+
+test_that("the leakage check catches a forecast that peeks", {
+  spec <- sample_specs()$forecast_change
+  sql <- readLines(repo_path("sql", "bid_forecast.sql"))
+  rule <- "b.bid_deadline >= v.saved_at"
+  expect_equal(sum(grepl(rule, sql, fixed = TRUE)), 1)
+  # a deadline one day too late lets in the file named for the delivery day itself
+  late_sql <- withr::local_tempfile(
+    lines = sub(rule, "b.bid_deadline + interval 1 day >= v.saved_at", sql, fixed = TRUE), fileext = ".sql"
+  )
+  peek <- function(bids, forecasts) join_bid_forecasts(bids, forecasts, 5, late_sql)
+  day <- as.Date("2024-03-20")
+  forecasts <- sample_forecasts()
+  before <- signal_on(spec, sample_prices(), forecasts, day, join = peek)
+  after <- signal_on(spec, sample_prices(), wreck_late_forecasts(forecasts, day), day, join = peek)
   expect_true(all(before$signal != after$signal))
 })
 
@@ -107,6 +142,77 @@ test_that("last week does not depend on row order", {
   expect_identical(last_week_for(prices[sample(.N)])$signal, last_week_for(prices)$signal)
 })
 
+test_that("forecast change is the percent move from seven days back with the sign flipped", {
+  rows <- flat_prices("2024-06-01", 9)[, load_mw := 1000]
+  # june 8 is up from 1000 to 1100 so real time should rise and the trade is to buy
+  rows[delivery_date == as.Date("2024-06-08"), load_mw := 1100]
+  # june 2 was 800 and june 9 is 600 so load is down 200 out of 800
+  rows[delivery_date == as.Date("2024-06-02"), load_mw := 800]
+  rows[delivery_date == as.Date("2024-06-09"), load_mw := 600]
+  s <- change_for(rows)
+  expect_equal(unique(s[delivery_date == as.Date("2024-06-08"), signal]), -10)
+  expect_equal(unique(s[delivery_date == as.Date("2024-06-09"), signal]), 25)
+  expect_equal(signal_to_position(c(-10, 25), 5), c(-1, 1))
+  # june 7 would need may 31
+  expect_true(all(is.na(s[delivery_date <= as.Date("2024-06-07"), signal])))
+  expect_equal(nrow(s), nrow(rows))
+})
+
+test_that("forecast change lines up each hour and zone with itself", {
+  rows <- flat_prices("2024-06-01", 8, zones = c("WEST", "NORTH"))
+  # the first week is 100 plus the hour and north is ten times that
+  rows[, load_mw := (100 + hour_local) * fifelse(zone == "NORTH", 10, 1)]
+  # five mw more in both zones a week later
+  rows[delivery_date == as.Date("2024-06-08"), load_mw := load_mw + 5]
+  s <- change_for(rows)[delivery_date == as.Date("2024-06-08")]
+  # midnight is 100 to 105 in west and 1000 to 1005 in north
+  expect_equal(s[hour_local == 0L & zone == "WEST", signal], -5)
+  expect_equal(s[hour_local == 0L & zone == "NORTH", signal], -0.5)
+  # 8 pm in west is 120 to 125
+  expect_equal(s[hour_local == 20L & zone == "WEST", signal], -100 * 5 / 120)
+})
+
+test_that("real march forecasts give the change worked by hand", {
+  s <- signal_on(sample_specs()$forecast_change, sample_prices(), sample_forecasts(), as.Date("2024-03-20"))
+  # 5 pm in new york city was 5562 in the march 19 file and 5444 a week before in the march 12 file
+  expect_equal(s[hour_local == 17L & zone == "N.Y.C.", signal], -100 * 118 / 5444)
+  # west was 1761 against 1594
+  expect_equal(s[hour_local == 17L & zone == "WEST", signal], -100 * 167 / 1594)
+})
+
+test_that("a missing forecast on either side means no trade", {
+  rows <- flat_prices("2024-06-01", 9)[, load_mw := 1000 + as.integer(delivery_date) %% 7 + hour_local]
+  rows[delivery_date == as.Date("2024-06-01"), load_mw := NA]
+  rows[delivery_date == as.Date("2024-06-09"), load_mw := NA]
+  s <- change_for(rows)[delivery_date >= as.Date("2024-06-08")]
+  expect_true(all(is.na(s$signal)))
+  expect_equal(signal_to_position(s$signal, 0), rep(0, 48))
+})
+
+test_that("forecast change works across both clock changes", {
+  spring <- change_for(flat_prices("2024-03-10", 8)[, load_mw := 1000])[delivery_date == as.Date("2024-03-17")]
+  # 2 am did not happen on march 10
+  expect_equal(spring[is.na(signal), hour_local], 2L)
+
+  rows <- flat_prices("2024-10-27", 15)[, load_mw := 1000]
+  rows[delivery_date == as.Date("2024-11-03") & hour_local == 1L, load_mw := c(900, 1600)]
+  s <- change_for(rows)[hour_local == 1L]
+  # each 1 am row has its own forecast against the one from october 27
+  expect_equal(s[delivery_date == as.Date("2024-11-03"), signal], c(10, -60))
+  # a week later it is 1000 against the average of 900 and 1600 which is 1250
+  expect_equal(s[delivery_date == as.Date("2024-11-10"), signal], 20)
+})
+
+test_that("only signals that declare the forecast can see it", {
+  prices <- flat_prices("2024-06-01", 3)
+  loads <- copy(prices)[, load_mw := 1000]
+  specs <- sample_specs()
+  for (spec in specs) {
+    expect_equal("load_mw" %in% names(signal_input(spec, prices, loads)), spec$name == "forecast_change")
+  }
+  expect_error(signal_input(specs$forecast_change, prices, loads[-1]), "row for row")
+})
+
 test_that("a signal has to be declared fully before it can run", {
   good <- read_config(repo_path("config.yml"))$signals
   expect_equal(declared_signals(good)$same_hour_last_week$settings, list(days_back = 7L))
@@ -127,8 +233,9 @@ test_that("declared order does not follow the yaml", {
 test_that("every signal goes through the same walk forward and keeps its name", {
   prices <- sample_prices()
   folds <- make_folds("2024-03-01", "2024-03-31", 14, 5, 2)
+  loads <- bid_forecasts_for(prices[, .(delivery_date, hour_local, occurrence, zone)], sample_forecasts())
   for (spec in sample_specs()) {
-    table <- build_signal(spec, prices, 5, repo_path(spec$sql))
+    table <- build_signal(spec, signal_input(spec, prices, loads), 5, repo_path(spec$sql))
     named <- backtest_signal(table, folds, c(0, 1, Inf), 1, 0.4)
     plain <- run_walkforward(table, folds, c(0, 1, Inf), 1, 0.4)
     expect_equal(unique(named$trials$strategy), spec$name)

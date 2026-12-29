@@ -26,6 +26,7 @@ cut_forecasts <- function(month, first, last) {
   fwrite(rows, file.path("data/extract", paste0("forecasts_", first, "_", last, ".csv")))
 }
 
-# versions made before and after each clock change
-cut_forecasts("2024-03-01", "2024-03-08", "2024-03-12")
+# the whole month so a bid and the one a week before it both have a forecast
+cut_forecasts("2024-03-01", "2024-03-01", "2024-03-31")
+# versions made before and after the clock change
 cut_forecasts("2024-11-01", "2024-11-01", "2024-11-04")
