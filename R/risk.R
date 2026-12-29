@@ -1,0 +1,39 @@
+# power trades every calendar day so a year is 365 observations
+days_per_year <- 365
+
+annualised_sharpe <- function(pnl) {
+  if (length(pnl) < 2) return(NA_real_)
+  spread <- stats::sd(pnl)
+  # a book that never trades scores zero and not an error
+  if (spread == 0) return(if (mean(pnl) == 0) 0 else NA_real_)
+  mean(pnl) / spread * sqrt(days_per_year)
+}
+
+max_drawdown <- function(pnl) {
+  # start at zero so losing from day one counts
+  equity <- c(0, cumsum(pnl))
+  max(cummax(equity) - equity)
+}
+
+expected_shortfall <- function(pnl, level = 0.95) {
+  # the tiny nudge stops 0.05 times 20 rounding up to two days
+  tail_days <- max(1L, ceiling(length(pnl) * (1 - level) - 1e-9))
+  -mean(sort(pnl)[seq_len(tail_days)])
+}
+
+risk_summary <- function(daily) {
+  traded <- daily[mwh > 0]
+  total_mwh <- sum(daily$mwh)
+  data.table::data.table(
+    days = nrow(daily),
+    days_traded = nrow(traded),
+    mwh = total_mwh,
+    net_pnl = sum(daily$pnl),
+    net_per_mwh = if (total_mwh > 0) sum(daily$pnl) / total_mwh else NA_real_,
+    sharpe = annualised_sharpe(daily$pnl),
+    max_drawdown = max_drawdown(daily$pnl),
+    es95 = expected_shortfall(daily$pnl),
+    worst_day = min(daily$pnl),
+    hit_rate = if (nrow(traded) > 0) mean(traded$pnl > 0) else NA_real_
+  )
+}
