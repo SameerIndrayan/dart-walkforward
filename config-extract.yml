@@ -1,0 +1,23 @@
+data:
+  source: extract
+  extract: data/extract/prices_2024-03-01_2024-03-31.csv
+  first_month: 2024-03-01
+  last_month: 2024-03-01
+  holdout_start: 2025-01-01 # nothing on or after this day is loaded yet
+  zones: [N.Y.C., WEST]
+timing:
+  bid_deadline_hour: 5 # local hour on the day before delivery
+signal:
+  lookback_days: 7 # short windows since the sample is one month
+  min_days: 3
+walkforward:
+  train_days: 14
+  test_days: 5
+  embargo_days: 2
+  thresholds: [0, 1, 2, 5, .inf] # dead bands in dollars per mwh and inf means never trade
+execution:
+  position_mw: 1
+  fee_per_mwh: 0.1333 # nyiso 2024 rate schedule 1 for virtual trades
+  slippage_per_mwh: 0.25 # assumption not a published number
+baseline:
+  random_seed: 20240101
