@@ -119,7 +119,7 @@ Rscript -e 'renv::restore()'
 Rscript tests/testthat.R
 ```
 
-Run offline on the small committed sample (two zones, March 2024 prices and five days of forecasts):
+Run offline on the small committed sample (two zones, March 2024 prices and forecasts):
 
 ```sh
 DART_CONFIG=config-extract.yml Rscript -e 'targets::tar_make()'

@@ -18,12 +18,12 @@ site gives no licence to its content, and it has no section about reusing market
 repo.
 
 What is committed is a small cut in `data/extract/`, so that tests run offline: day-ahead and real-time prices for two
-zones (N.Y.C. and WEST) over 35 days, and nine daily load forecasts for the same zones. Those are real NYISO numbers,
+zones (N.Y.C. and WEST) over 35 days, and 35 daily load forecasts for the same zones. Those are real NYISO numbers,
 reshaped into tables by `scripts/make_extract.R`. If you want to use the data for anything else, get it from NYISO and check their terms.
 
 - `prices_2024-03-01_2024-03-31.csv` includes 10 March, which has 23 hours
 - `prices_2024-11-01_2024-11-04.csv` includes 3 November, which has 25 hours
-- `forecasts_2024-03-08_2024-03-12.csv` has five forecast files. Three of them cover 10 March
+- `forecasts_2024-03-01_2024-03-31.csv` has 31 forecast files, one per day. Six of them cover 10 March
 - `forecasts_2024-11-01_2024-11-04.csv` has four forecast files. Three of them cover 3 November
 
 Some tests use made-up prices and forecasts with easy arithmetic. They are built inside the test files and never appear in results.

@@ -18,7 +18,7 @@ local_forecast_zip <- function(saved, env = parent.frame()) {
   path
 }
 
-march_extract <- function() read_forecast_extract(repo_path("data", "extract", "forecasts_2024-03-08_2024-03-12.csv"))
+march_extract <- function() read_forecast_extract(repo_path("data", "extract", "forecasts_2024-03-01_2024-03-31.csv"))
 november_extract <- function() read_forecast_extract(repo_path("data", "extract", "forecasts_2024-11-01_2024-11-04.csv"))
 
 test_that("every forecast column lands on its price zone", {
@@ -95,11 +95,11 @@ test_that("a file with an odd name stops the reader", {
 test_that("real spring forecasts have 23 hours in every version", {
   f <- march_extract()
   day <- f[delivery_date == as.Date("2024-03-10") & zone == "WEST"]
-  # files named march 8 9 and 10 are the ones in the sample that reach the 10th
-  expect_equal(day[, .N, by = first_day]$N, c(23, 23, 23))
+  # files named march 5 to march 10 are the ones that reach the 10th
+  expect_equal(day[, .N, by = first_day]$N, rep(23, 6))
   expect_false(2L %in% day$hour_local)
-  # five files of six days less one hour in three of them times two zones
-  expect_equal(nrow(f), (5 * 6 * 24 - 3) * 2)
+  # 31 files of six days less one hour in six of them times two zones
+  expect_equal(nrow(f), (31 * 6 * 24 - 6) * 2)
 })
 
 test_that("real fall forecasts have 25 hours in every version", {
@@ -114,6 +114,8 @@ test_that("real fall forecasts have 25 hours in every version", {
 test_that("real versions of one hour differ and come in save order", {
   # read off the raw nyiso files for 5 pm in new york city on march 10
   f <- march_extract()[delivery_date == as.Date("2024-03-10") & hour_local == 17L & zone == "N.Y.C."]
+  # the last three of six
+  f <- f[first_day >= as.Date("2024-03-08")]
   expect_equal(f$load_mw, c(5002, 5020, 5107))
   # the zip says 08:40 07:20 and 07:30
   expect_equal(format(f$saved_at), c("2024-03-07 08:41:00", "2024-03-08 07:21:00", "2024-03-09 07:31:00"))

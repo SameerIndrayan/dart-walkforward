@@ -6,9 +6,9 @@ position_from_load <- function(joined) {
 # mirror a load around its level so its position has to flip
 mirror_load <- function(load, zone) 2 * load_level[zone] - load
 
-march_forecasts <- function() read_forecast_extract(repo_path("data", "extract", "forecasts_2024-03-08_2024-03-12.csv"))
+march_forecasts <- function() read_forecast_extract(repo_path("data", "extract", "forecasts_2024-03-01_2024-03-31.csv"))
 
-# days that have at least one file saved in time in the sample
+# the days around the march clock change
 march_days <- as.Date("2024-03-09") + 0:4
 
 test_that("forecasts saved after the deadline cannot move a position", {
@@ -24,8 +24,8 @@ test_that("forecasts saved after the deadline cannot move a position", {
     expect_identical(after, before)
     # both sides are traded so the check is not passing on a constant
     expect_setequal(position_from_load(before), c(-1, 1))
-    # the sample ends on march 12 so only the 13th has no late file for its own hours
-    expect_equal(any(late & forecasts$delivery_date == march_days[i]), march_days[i] < as.Date("2024-03-13"))
+    # there has to be a late file for this day or nothing was tested
+    expect_true(any(late & forecasts$delivery_date == march_days[i]))
   }
 })
 
