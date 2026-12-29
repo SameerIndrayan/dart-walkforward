@@ -6,7 +6,7 @@
 
 - Fourth signal: a ridge regression on past price gaps, load forecast changes and the calendar, refit in every training
   window. It makes $2.75 per MWh out of sample after costs with a Sharpe of 0.71, less than the load signal alone, and two
-  days in December 2022 made 87% of it. `fits.csv` lists every lambda tried with its weights.
+  days in December 2022 made 87% of it. `fits.csv` lists every lambda tried with its weights. ([#28])
 - Each signal is also tested with a volatility filter that stands aside when recent price gaps swung more than a cutoff
   picked on training days. It halves the lagged DART loss to $20,745 but lowers the other two signals. The idea came after
   seeing the December 2022 loss. `summary.csv` has a row for each filtered signal, and `trials.csv` lists the cutoffs. ([#27])
