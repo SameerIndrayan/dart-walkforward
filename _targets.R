@@ -10,53 +10,66 @@ out_dir <- file.path("output", cfg$data$source)
 
 price_targets <- if (cfg$data$source == "raw") {
   list(
-    tar_target(month, as.character(month_sequence(cfg$data$first_month, cfg$data$last_month))),
+    tar_target(month, as.character(month_sequence(data_cfg$first_month, data_cfg$last_month))),
     # one file target per month so a changed month only reruns itself
     tar_target(dam_zip, download_month("dam", month, "data/raw"), pattern = map(month), format = "file"),
     tar_target(rt_zip, download_month("rt", month, "data/raw"), pattern = map(month), format = "file"),
     tar_target(
       prices,
-      read_price_month(dam_zip, rt_zip, cfg$data$zones),
+      read_price_month(dam_zip, rt_zip, zones),
       pattern = map(dam_zip, rt_zip)
     )
   )
 } else {
   list(
-    tar_target(extract_file, cfg$data$extract, format = "file"),
+    tar_target(extract_file, data_cfg$extract, format = "file"),
     tar_target(prices, read_extract(extract_file))
   )
 }
 
+# only these read cfg so an edit stops at the sections it did not touch
+config_targets <- list(
+  tar_target(data_cfg, cfg$data),
+  # split from data_cfg so adding a month does not reparse the old ones
+  tar_target(zones, data_cfg$zones),
+  tar_target(timing_cfg, cfg$timing),
+  tar_target(signal_cfg, cfg$signal),
+  tar_target(walkforward_cfg, cfg$walkforward),
+  tar_target(execution_cfg, cfg$execution),
+  tar_target(baseline_cfg, cfg$baseline)
+)
+
 list(
+  config_targets,
   price_targets,
-  tar_target(checked_prices, require_quality(prices, cfg$data$zones)),
+  tar_target(checked_prices, require_quality(prices, zones)),
   tar_target(sql_file, "sql/lagged_dart.sql", format = "file"),
   tar_target(
     signal_table,
     build_signal_table(
-      checked_prices, cfg$signal$lookback_days, cfg$signal$min_days,
-      cfg$timing$bid_deadline_hour, sql_file
+      checked_prices, signal_cfg$lookback_days, signal_cfg$min_days,
+      timing_cfg$bid_deadline_hour, sql_file
     )
   ),
   tar_target(
     folds,
     make_folds(
       min(signal_table$delivery_date), max(signal_table$delivery_date),
-      cfg$walkforward$train_days, cfg$walkforward$test_days, cfg$walkforward$embargo_days
+      walkforward_cfg$train_days, walkforward_cfg$test_days, walkforward_cfg$embargo_days
     )
   ),
   tar_target(
     backtest,
     run_walkforward(
-      signal_table, folds, cfg$walkforward$thresholds,
-      cfg$execution$position_mw, cfg$execution$cost_per_mwh
+      signal_table, folds, walkforward_cfg$thresholds,
+      execution_cfg$position_mw, execution_cfg$cost_per_mwh
     )
   ),
   tar_target(
     daily,
     compare_strategies(
-      backtest$positions, cfg$execution$position_mw,
-      cfg$execution$cost_per_mwh, cfg$baseline$random_seed
+      backtest$positions, execution_cfg$position_mw,
+      execution_cfg$cost_per_mwh, baseline_cfg$random_seed
     )
   ),
   tar_target(summary_table, summarise_strategies(daily)),

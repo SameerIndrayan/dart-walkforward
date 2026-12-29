@@ -1,0 +1,127 @@
+# folder with its own copy of the pipeline and made up monthly zips
+local_pipeline <- function(env = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = env)
+  file.copy(repo_path("_targets.R"), dir)
+  file.copy(repo_path(c("R", "sql")), dir, recursive = TRUE)
+  dir.create(file.path(dir, "data", "raw"), recursive = TRUE)
+  # targets looks for the script and store in the working folder
+  withr::local_dir(dir, .local_envir = env)
+  withr::local_envvar(DART_CONFIG = "config.yml", .local_envir = env)
+  for (month in c("2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01")) write_month(month)
+  cfg <- list(
+    data = list(
+      source = "raw", first_month = "2024-01-01", last_month = "2024-03-01",
+      holdout_start = "2025-01-01", zones = "WEST"
+    ),
+    timing = list(bid_deadline_hour = 5L),
+    signal = list(lookback_days = 7L, min_days = 3L),
+    walkforward = list(train_days = 14L, test_days = 10L, embargo_days = 2L, thresholds = c(0, 1, Inf)),
+    execution = list(position_mw = 1, fee_per_mwh = 0.1, slippage_per_mwh = 0.2),
+    baseline = list(random_seed = 7L)
+  )
+  yaml::write_yaml(cfg, "config.yml")
+}
+
+write_month <- function(month, dam = 31) {
+  first <- as.Date(month)
+  days <- as.integer(seq(first, by = "month", length.out = 2)[2] - first)
+  # real time cycles 28 29 30 so dart is 3 2 1 and never flat
+  prices <- flat_prices(first, days, dam = dam)[, rt := 28 + as.integer(delivery_date) %% 3]
+  write_feed("dam", month, prices, prices$dam)
+  write_feed("rt", month, prices, prices$rt)
+}
+
+write_feed <- function(feed, month, prices, price) {
+  stamp <- sprintf("%s %02d:00", format(prices$delivery_date, "%m/%d/%Y"), prices$hour_local)
+  csv <- file.path(withr::local_tempdir(), paste0(feed, ".csv"))
+  writeLines(c(paste(lbmp_header, collapse = ","), sprintf("%s,WEST,61752,%.2f,0.00,0.00", stamp, price)), csv)
+  zip_path <- file.path("data", "raw", feed_file_name(feed, month))
+  # zip adds to an old archive so start clean
+  unlink(zip_path)
+  utils::zip(zip_path, csv, flags = "-jq")
+}
+
+edit_config <- function(section, key, value) {
+  cfg <- yaml::read_yaml("config.yml")
+  cfg[[section]][[key]] <- value
+  yaml::write_yaml(cfg, "config.yml")
+}
+
+# names of everything that really ran with branches shown as name:month
+run_pipeline <- function() {
+  targets::tar_make(reporter = "silent")
+  progress <- targets::tar_progress()
+  ran <- progress$name[progress$progress == "completed"]
+  meta <- targets::tar_meta(fields = "children")
+  months <- targets::tar_read(month)
+  for (stem in c("dam_zip", "rt_zip", "prices")) {
+    branches <- meta$children[[match(stem, meta$name)]]
+    hit <- match(ran, branches)
+    ran[!is.na(hit)] <- paste0(stem, ":", substr(months[hit[!is.na(hit)]], 1, 7))
+  }
+  # the parent of a branch set is only bookkeeping
+  sort(setdiff(ran, c("dam_zip", "rt_zip", "prices")))
+}
+
+report_steps <- c("daily", "summary_table", "summary_file", "equity_file")
+
+test_that("a rerun with nothing changed runs nothing", {
+  local_pipeline()
+  first <- run_pipeline()
+  expect_true(all(paste0("prices:2024-0", 1:3) %in% first))
+  expect_equal(run_pipeline(), character(0))
+})
+
+test_that("a changed month reruns that month and what comes after it", {
+  local_pipeline()
+  run_pipeline()
+  before <- targets::tar_read(checked_prices)
+  # february day ahead goes from 31 to 33 in both files of the month
+  write_month("2024-02-01", dam = 33)
+  expect_setequal(run_pipeline(), c(
+    "dam_zip:2024-02", "rt_zip:2024-02", "prices:2024-02",
+    "checked_prices", "signal_table", "folds", "backtest", "trials_file", report_steps
+  ))
+  after <- targets::tar_read(checked_prices)
+  # 29 days of 24 hours moved and nothing else did
+  expect_equal(sum(before$dam != after$dam), 29 * 24)
+  expect_equal(unique(month(after$delivery_date[before$dam != after$dam])), 2)
+})
+
+test_that("a new cost keeps prices signals and folds", {
+  local_pipeline()
+  run_pipeline()
+  before <- targets::tar_read(daily)[strategy == "always_sell"]
+  edit_config("execution", "slippage_per_mwh", 0.7)
+  ran <- run_pipeline()
+  expect_true(all(c("execution_cfg", "backtest", report_steps) %in% ran))
+  expect_false(any(grepl("^(dam_zip|rt_zip|prices):", ran)))
+  expect_false(any(c("month", "checked_prices", "signal_table", "folds") %in% ran))
+  after <- targets::tar_read(daily)[strategy == "always_sell"]
+  # half a dollar more on every mwh traded
+  expect_equal(before$pnl - after$pnl, 0.5 * before$mwh)
+})
+
+test_that("each other section only reaches its own steps", {
+  local_pipeline()
+  run_pipeline()
+  # config targets always recheck so look at the real work only
+  work <- function() grep("_cfg$|^zones$", run_pipeline(), value = TRUE, invert = TRUE)
+  edit_config("baseline", "random_seed", 8L)
+  expect_setequal(work(), report_steps)
+  # more training pushes the first test day back a week
+  edit_config("walkforward", "train_days", 21L)
+  expect_setequal(work(), c("folds", "backtest", "trials_file", report_steps))
+  edit_config("signal", "lookback_days", 5L)
+  ran <- work()
+  expect_true("signal_table" %in% ran)
+  expect_false(any(grepl("prices", ran)))
+})
+
+test_that("adding a month only reads the new one", {
+  local_pipeline()
+  run_pipeline()
+  edit_config("data", "last_month", "2024-04-01")
+  ran <- run_pipeline()
+  expect_equal(grep(":", ran, value = TRUE), c("dam_zip:2024-04", "prices:2024-04", "rt_zip:2024-04"))
+})

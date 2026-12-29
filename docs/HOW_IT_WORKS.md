@@ -58,6 +58,26 @@ so that day still counts once.
 - **95% shortfall**: the average loss on the worst 5% of days.
 - **Hit rate**: the share of traded days that made money. It says nothing about the size of wins and losses.
 
+## Rerunning only what changed
+
+`targets` remembers a hash of every step's inputs and skips a step when they all match the last run. The first version
+passed one big `cfg` object to every step, so changing the cost looked like a change to everything and all 48 months of
+prices were read again.
+
+Now each section of the config is its own small step (`signal_cfg`, `execution_cfg` and so on). After an edit all of
+them are looked at again, which takes no real time, but only the edited one gets a new value. Steps that use the other
+sections see the same input as before and are skipped.
+
+The cost still reruns the backtest, not just the final table. The trading threshold is picked on training profit after
+costs, so a new cost can pick a different threshold.
+
+The list of zones is split from the rest of the data section. Reading a month depends on the zones but not on the date
+range, so adding a month leaves the old ones alone.
+
+`tests/testthat/test-pipeline.R` runs the real pipeline in a temporary folder on made-up prices. It changes February
+and checks that January and March are not read again. It also raises the cost by $0.50 and checks that no price or signal
+step runs, and that the always-sell baseline loses exactly $0.50 more per MWh.
+
 ## A bug worth knowing about
 
 Two identical runs once gave slightly different profit. DuckDB adds numbers on several threads, and adding decimals like
