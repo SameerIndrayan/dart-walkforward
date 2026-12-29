@@ -7,7 +7,10 @@ local_pipeline <- function(env = parent.frame()) {
   # targets looks for the script and store in the working folder
   withr::local_dir(dir, .local_envir = env)
   withr::local_envvar(DART_CONFIG = "config.yml", .local_envir = env)
-  for (month in c("2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01")) write_month(month)
+  for (month in c("2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01")) {
+    write_month(month)
+    write_forecast_month(month)
+  }
   cfg <- list(
     data = list(
       source = "raw", first_month = "2024-01-01", last_month = "2024-03-01",
@@ -41,11 +44,33 @@ write_feed <- function(feed, month, prices, price) {
   utils::zip(zip_path, csv, flags = "-jq")
 }
 
+write_forecast_month <- function(month, load = 1000) {
+  # the zip clock follows the session so pin it to new york
+  withr::local_timezone(market_tz)
+  first <- as.Date(month)
+  days <- seq(first, seq(first, by = "month", length.out = 2)[2] - 1, by = "day")
+  rows <- forecast_table(first, length(days), load = load)
+  rows[, line := sprintf(
+    "%s %02d:00,1,1,1,1,1,1,1,1,1,1,%d,1", format(delivery_date, "%m/%d/%Y"), hour_local, as.integer(load_mw)
+  )]
+  dir <- withr::local_tempdir()
+  files <- file.path(dir, format(days, "%Y%m%disolf.csv"))
+  for (i in seq_along(days)) {
+    writeLines(c(paste(forecast_header, collapse = ","), rows[first_day == days[i], line]), files[i])
+    Sys.setFileTime(files[i], rows[first_day == days[i], saved_at][1])
+  }
+  zip_path <- file.path("data", "raw", feed_file_name("forecast", month))
+  unlink(zip_path)
+  utils::zip(zip_path, files, flags = "-jqX")
+}
+
 edit_config <- function(section, key, value) {
   cfg <- yaml::read_yaml("config.yml")
   cfg[[section]][[key]] <- value
   yaml::write_yaml(cfg, "config.yml")
 }
+
+month_steps <- c("dam_zip", "rt_zip", "prices", "forecast_zip", "forecasts")
 
 # names of everything that really ran with branches shown as name:month
 run_pipeline <- function() {
@@ -54,13 +79,13 @@ run_pipeline <- function() {
   ran <- progress$name[progress$progress == "completed"]
   meta <- targets::tar_meta(fields = "children")
   months <- targets::tar_read(month)
-  for (stem in c("dam_zip", "rt_zip", "prices")) {
+  for (stem in month_steps) {
     branches <- meta$children[[match(stem, meta$name)]]
     hit <- match(ran, branches)
     ran[!is.na(hit)] <- paste0(stem, ":", substr(months[hit[!is.na(hit)]], 1, 7))
   }
   # the parent of a branch set is only bookkeeping
-  sort(setdiff(ran, c("dam_zip", "rt_zip", "prices")))
+  sort(setdiff(ran, month_steps))
 }
 
 report_steps <- c("daily", "summary_table", "summary_file", "equity_file")
@@ -88,6 +113,17 @@ test_that("a changed month reruns that month and what comes after it", {
   expect_equal(unique(month(after$delivery_date[before$dam != after$dam])), 2)
 })
 
+test_that("a changed forecast month never reaches the backtest", {
+  local_pipeline()
+  run_pipeline()
+  write_forecast_month("2024-02-01", load = 1100)
+  expect_setequal(run_pipeline(), c("forecast_zip:2024-02", "forecasts:2024-02", "checked_forecasts"))
+  after <- targets::tar_read(checked_forecasts)
+  # 2024 is a leap year so february has 29 files
+  expect_equal(after[load_mw == 1100, uniqueN(first_day)], 29)
+  expect_equal(unique(month(after[load_mw == 1100, first_day])), 2)
+})
+
 test_that("a new cost keeps prices signals and folds", {
   local_pipeline()
   run_pipeline()
@@ -95,7 +131,7 @@ test_that("a new cost keeps prices signals and folds", {
   edit_config("execution", "slippage_per_mwh", 0.7)
   ran <- run_pipeline()
   expect_true(all(c("execution_cfg", "backtest", report_steps) %in% ran))
-  expect_false(any(grepl("^(dam_zip|rt_zip|prices):", ran)))
+  expect_false(any(grepl("^(dam_zip|rt_zip|prices|forecast_zip|forecasts):", ran)))
   expect_false(any(c("month", "checked_prices", "signal_table", "folds") %in% ran))
   after <- targets::tar_read(daily)[strategy == "always_sell"]
   # half a dollar more on every mwh traded
@@ -115,7 +151,7 @@ test_that("each other section only reaches its own steps", {
   edit_config("signal", "lookback_days", 5L)
   ran <- work()
   expect_true("signal_table" %in% ran)
-  expect_false(any(grepl("prices", ran)))
+  expect_false(any(grepl("prices|forecast", ran)))
 })
 
 test_that("adding a month only reads the new one", {
@@ -123,5 +159,7 @@ test_that("adding a month only reads the new one", {
   run_pipeline()
   edit_config("data", "last_month", "2024-04-01")
   ran <- run_pipeline()
-  expect_equal(grep(":", ran, value = TRUE), c("dam_zip:2024-04", "prices:2024-04", "rt_zip:2024-04"))
+  expect_equal(grep(":", ran, value = TRUE), c(
+    "dam_zip:2024-04", "forecast_zip:2024-04", "forecasts:2024-04", "prices:2024-04", "rt_zip:2024-04"
+  ))
 })

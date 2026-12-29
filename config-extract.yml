@@ -1,6 +1,7 @@
 data:
   source: extract
   extract: data/extract/prices_2024-03-01_2024-03-31.csv
+  forecast_extract: data/extract/forecasts_2024-03-08_2024-03-12.csv # five versions named by first day
   first_month: 2024-03-01
   last_month: 2024-03-01
   holdout_start: 2025-01-01 # nothing on or after this day is loaded yet
