@@ -79,3 +79,10 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
   hours that swing most. Test days with unknown volatility stand aside when a cutoff is on.
 - "No filter" must be a choice, and it wins ties. Without it the filter could never lose in training.
 - Volatility is computed from exact decimal sums, because DuckDB's own standard deviation uses floats.
+- Ridge is refit in every fold, so its signal depends on the fold. Its table carries a `fold` column and leaves out the days it
+  was fitted on. The threshold and cutoff are then picked on the validation days only, by the same code as the other signals.
+- The 180 training days are split into 118 to fit, 2 skipped and 60 to validate. The model is not fitted again on all 180
+  after lambda is chosen, so the weights that trade are the ones that were validated.
+- Scaling is done in this repo and not inside glmnet, so a test can check that only fit days are used. The gap is scaled too, so
+  one list of lambdas means the same thing in calm and wild months.
+- The ridge inputs, lambdas and split were committed before the full run.

@@ -16,6 +16,15 @@ make_folds <- function(first_day, last_day, train_days, test_days, embargo_days)
   )
 }
 
+fold_rows <- function(table, f) {
+  # a fitted signal has its own rows for each fold and a plain one shares them
+  if ("fold" %in% names(table)) table <- table[fold == f$fold]
+  list(
+    train = table[delivery_date >= f$train_start & delivery_date <= f$train_end],
+    test = table[delivery_date >= f$test_start & delivery_date <= f$test_end]
+  )
+}
+
 score_thresholds <- function(train, thresholds, position_mw, cost_per_mwh) {
   data.table::rbindlist(lapply(thresholds, function(th) {
     position <- signal_to_position(train$signal, th, position_mw)
@@ -35,8 +44,9 @@ pick_threshold <- function(scores) {
 run_walkforward <- function(table, folds, thresholds, position_mw, cost_per_mwh) {
   runs <- lapply(seq_len(nrow(folds)), function(i) {
     f <- folds[i]
-    train <- table[delivery_date >= f$train_start & delivery_date <= f$train_end]
-    test <- table[delivery_date >= f$test_start & delivery_date <= f$test_end]
+    rows <- fold_rows(table, f)
+    train <- rows$train
+    test <- rows$test
     scores <- score_thresholds(train, thresholds, position_mw, cost_per_mwh)
     best <- pick_threshold(scores)
     scores[, `:=`(fold = f$fold, chosen = threshold == best)]

@@ -55,6 +55,11 @@ wreck_late_prices <- function(prices, day) {
 # march 12 has the 23 hour day in its history and the 17th has it exactly a week back
 leakage_days <- as.Date(c("2024-03-12", "2024-03-17", "2024-03-20", "2024-03-31"))
 
+# the settings the sample run uses
+sample_specs <- function() declared_signals(read_config(repo_path("config-extract.yml"))$signals)
+
+sample_forecasts <- function() read_forecast_extract(repo_path("data", "extract", "forecasts_2024-03-01_2024-03-31.csv"))
+
 volatility_for <- function(prices, lookback = 3, min_days = 2, sql_path = repo_path("sql", "volatility.sql")) {
   build_volatility(prices, list(lookback_days = lookback, min_days = min_days), 5, sql_path)
 }

@@ -17,16 +17,16 @@
 - second signal: same hour last week
 - third signal: load forecast change from a week before
 - volatility filter on every signal, with its cutoff picked on training days
+- fourth and last planned signal: ridge regression on past gaps, load forecast changes and the calendar
 
 ## Next, in this order
 
-1. Add the last planned signal, ridge regression.
-2. Log every configuration tried, then measure overfitting: deflated Sharpe, probability of backtest overfitting, and
+1. Log every configuration tried, then measure overfitting: deflated Sharpe, probability of backtest overfitting, and
    block-bootstrap intervals.
-3. Cost sweep, break-even cost, exposure by zone and hour, and results without the best and worst days.
-4. HTML tear sheet with a real screenshot.
-5. Forward ledger that records tomorrow's positions before prices are out.
-6. Open the 2025 holdout once, with everything else frozen, then release v1.0.0.
+2. Cost sweep, break-even cost, exposure by zone and hour, and results without the best and worst days.
+3. HTML tear sheet with a real screenshot.
+4. Forward ledger that records tomorrow's positions before prices are out.
+5. Open the 2025 holdout once, with everything else frozen, then release v1.0.0.
 
 ## Rules that stay fixed
 
