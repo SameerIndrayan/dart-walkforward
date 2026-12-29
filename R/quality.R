@@ -1,7 +1,8 @@
 check_prices <- function(prices, zones) {
   key <- c("delivery_date", "hour_local", "occurrence", "zone")
-  # build every hour that should exist for the days we loaded
-  grid <- hour_grid(prices$delivery_date)[, .(delivery_date, hour_local, occurrence)]
+  # walk first to last day so a day missing from both feeds still counts
+  days <- seq(min(prices$delivery_date), max(prices$delivery_date), by = "day")
+  grid <- hour_grid(days)[, .(delivery_date, hour_local, occurrence)]
   expected <- grid[, .(zone = zones), by = .(delivery_date, hour_local, occurrence)]
   data.table::data.table(
     check = c("missing_zone_hours", "unexpected_zone_hours", "duplicate_zone_hours", "missing_prices"),
