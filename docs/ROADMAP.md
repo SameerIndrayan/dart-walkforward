@@ -11,10 +11,11 @@
 ## Done since
 
 - a config change reruns only the steps that use that part of the config
+- load forecasts are read as versions with their save time, and checked
 
 ## Next, in this order
 
-1. Load forecasts by the time they were saved, and add the forecast-change signal.
+1. Pick the newest forecast saved before each bid deadline, and add the forecast-change signal.
 2. Add the other signals: same hour last week, a volatility filter and ridge regression.
 3. Log every configuration tried, then measure overfitting: deflated Sharpe, probability of backtest overfitting, and
    block-bootstrap intervals.

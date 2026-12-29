@@ -18,12 +18,16 @@ price_targets <- if (cfg$data$source == "raw") {
       prices,
       read_price_month(dam_zip, rt_zip, zones),
       pattern = map(dam_zip, rt_zip)
-    )
+    ),
+    tar_target(forecast_zip, download_month("forecast", month, "data/raw"), pattern = map(month), format = "file"),
+    tar_target(forecasts, read_forecast_zip(forecast_zip, zones), pattern = map(forecast_zip))
   )
 } else {
   list(
     tar_target(extract_file, data_cfg$extract, format = "file"),
-    tar_target(prices, read_extract(extract_file))
+    tar_target(prices, read_extract(extract_file)),
+    tar_target(forecast_extract_file, data_cfg$forecast_extract, format = "file"),
+    tar_target(forecasts, read_forecast_extract(forecast_extract_file))
   )
 }
 
@@ -43,6 +47,11 @@ list(
   config_targets,
   price_targets,
   tar_target(checked_prices, require_quality(prices, zones)),
+  # nothing trades on these yet but a bad file should stop the run now
+  tar_target(
+    checked_forecasts,
+    drop_holdout(require_forecast_quality(forecasts, zones), data_cfg$holdout_start)
+  ),
   tar_target(sql_file, "sql/lagged_dart.sql", format = "file"),
   tar_target(
     signal_table,

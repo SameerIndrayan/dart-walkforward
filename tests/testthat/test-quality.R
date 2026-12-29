@@ -28,3 +28,73 @@ test_that("the run stops when quality fails", {
   expect_error(require_quality(flat_prices("2024-06-01", 1)[-1], "WEST"), "missing_zone_hours 1")
   expect_error(require_quality(flat_prices("2024-06-01", 1)[0], "WEST"), "no price rows")
 })
+
+forecast_failures <- function(forecasts, zones = "WEST") {
+  r <- check_forecasts(forecasts, zones)
+  setNames(r$failures, r$check)
+}
+
+test_that("each kind of forecast damage is counted by its own check", {
+  good <- forecast_table("2024-06-01", 3)
+  expect_equal(sum(forecast_failures(good)), 0)
+  only <- function(damaged, check, n) {
+    f <- forecast_failures(damaged)
+    expect_equal(f[[check]], n)
+    # nothing else should light up
+    expect_equal(sum(f), n)
+  }
+  only(good[-5], "missing_zone_hours", 1)
+  only(rbind(good, good[1]), "duplicate_zone_hours", 1)
+  only(copy(good)[3, load_mw := NA], "bad_loads", 1)
+  only(copy(good)[3, load_mw := 0], "bad_loads", 1)
+  only(good[first_day != as.Date("2024-06-02")], "missing_versions", 1)
+  # a seventh day is more than a file should have
+  extra <- copy(good[.N])[, delivery_date := delivery_date + 1L]
+  only(rbind(good, extra), "unexpected_zone_hours", 1)
+})
+
+test_that("odd save times are caught and a late resave is not", {
+  resave <- function(time) {
+    f <- forecast_table("2024-06-01", 2)
+    f[first_day == as.Date("2024-06-02"), saved_at := as.POSIXct(time, tz = market_tz)]
+    forecast_failures(f)[["bad_save_times"]]
+  }
+  # ten real files were saved again around 5 am on their first day
+  expect_equal(resave("2024-06-02 05:31:00"), 0)
+  expect_equal(resave("2024-06-03 00:00:00"), 1)
+  expect_equal(resave("2024-05-31 23:59:00"), 1)
+  expect_equal(resave(NA_character_), 1)
+  # one version cannot have two save times
+  split <- forecast_table("2024-06-01", 1)[1, saved_at := saved_at + 60]
+  expect_equal(forecast_failures(split)[["bad_save_times"]], 1)
+})
+
+test_that("23 and 25 hour days pass and a 24 hour version of them fails", {
+  spring <- forecast_table("2024-03-10", 1)
+  fall <- forecast_table("2024-11-03", 1)
+  expect_equal(nrow(spring), 6 * 24 - 1)
+  expect_equal(nrow(fall), 6 * 24 + 1)
+  expect_equal(sum(forecast_failures(spring)), 0)
+  expect_equal(sum(forecast_failures(fall)), 0)
+  # a made up 2 am on the day that skips it
+  ghost <- copy(spring[1])[, hour_local := 2L]
+  expect_equal(forecast_failures(rbind(spring, ghost))[["unexpected_zone_hours"]], 1)
+  # the second 1 am left out
+  expect_equal(forecast_failures(fall[occurrence == 1L])[["missing_zone_hours"]], 1)
+})
+
+test_that("a zone missing from every forecast counts all its hours", {
+  expect_equal(forecast_failures(forecast_table("2024-06-01", 1), c("WEST", "NORTH"))[["missing_zone_hours"]], 144)
+})
+
+test_that("both committed forecast extracts pass", {
+  for (name in c("forecasts_2024-03-08_2024-03-12.csv", "forecasts_2024-11-01_2024-11-04.csv")) {
+    f <- read_forecast_extract(repo_path("data", "extract", name))
+    expect_true(all(check_forecasts(f, c("N.Y.C.", "WEST"))$failures == 0))
+  }
+})
+
+test_that("the run stops when forecast quality fails", {
+  expect_error(require_forecast_quality(forecast_table("2024-06-01", 1)[-1], "WEST"), "forecast quality failed: missing_zone_hours 1")
+  expect_error(require_forecast_quality(forecast_table("2024-06-01", 1)[0], "WEST"), "no forecast rows")
+})

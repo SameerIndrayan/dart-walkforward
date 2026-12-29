@@ -18,7 +18,8 @@ money after costs. Two things make it easy to fool yourself:
 ## Approach
 
 1. Load four years (2021 to 2024) of hourly day-ahead and real-time prices for 11 load zones.
-2. Stop the run if any zone-hour is missing or repeated. Days with 23 or 25 hours are handled.
+2. Stop the run if any zone-hour is missing or repeated. Days with 23 or 25 hours are handled. NYISO's daily load
+   forecasts are read and checked the same way, each with the time it was saved. No signal uses them yet.
 3. For each zone and hour, average DART over the last 28 days that were fully published before the bid deadline.
    For delivery on day D that window ends on D-2.
 4. Every 30 days, look at the previous 180 days and choose how big the signal has to be before trading. The choices are
@@ -39,6 +40,9 @@ flowchart LR
   X[committed sample] --> D
   B --> C[prices parser]
   C --> D[quality check]
+  A --> L[forecast parser]
+  X --> L
+  L --> M[forecast quality check]
   D -->|DuckDB SQL| E[point-in-time signal]
   E --> F[walk-forward folds]
   F --> G[execution and costs]
@@ -54,7 +58,8 @@ Each section of `config.yml` is tracked separately, so an edit reruns only the s
 | Change | What reruns |
 |---|---|
 | one monthly price file | that month, then everything after the quality check |
-| `last_month` moved later | the new months, then everything after the quality check |
+| one monthly forecast file | that month and the forecast check |
+| `last_month` moved later | the new months, then everything after the quality checks |
 | `signal` or `timing` | signal, folds, backtest and results |
 | `walkforward` | folds, backtest and results |
 | `execution` (size and costs) | backtest and results |
@@ -95,13 +100,13 @@ Rscript -e 'renv::restore()'
 Rscript tests/testthat.R
 ```
 
-Run offline on the small committed sample (two zones, March 2024):
+Run offline on the small committed sample (two zones, March 2024 prices and five days of forecasts):
 
 ```sh
 DART_CONFIG=config-extract.yml Rscript -e 'targets::tar_make()'
 ```
 
-Run the full study. This downloads 96 monthly price files from NYISO the first time:
+Run the full study. This downloads 144 monthly files from NYISO the first time (96 of prices, 48 of forecasts):
 
 ```sh
 Rscript -e 'targets::tar_make()'
@@ -111,12 +116,15 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
 
 ## Limitations
 
-- One signal so far. The others planned are in [docs/ROADMAP.md](docs/ROADMAP.md).
+- One signal so far, and it uses prices only. The others planned are in [docs/ROADMAP.md](docs/ROADMAP.md).
 - No confidence intervals yet, so I cannot say how much of the gap between strategies is luck.
 - The $0.25 slippage is a guess. The 2024 fee is used for every year, and other settlement charges and collateral are
   left out.
 - Every bid is assumed to clear and to have no effect on the price.
 - The 11 zones move together, so this is much less than 11 independent bets.
 - Prices are the ones NYISO posts today. If an old price was corrected later, the backtest sees the corrected one.
+
+- Ten of the 1,461 forecast files carry a save time after the next day's bid deadline. If NYISO only saved them again,
+  the first time is lost, so they count as late even if traders had an earlier copy.
 
 Data source and terms are in [docs/DATA.md](docs/DATA.md).

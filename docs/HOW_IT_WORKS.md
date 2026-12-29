@@ -22,6 +22,26 @@ Two tests check this. One changes every price from the day before delivery onwar
 same. The other changes a price that was known in time and expects the signal to move. The second one matters because a
 signal that ignored all its inputs would pass the first.
 
+## Forecast versions
+
+NYISO forecasts the load for each hour up to six times, once a day. These are the real forecasts for 5 p.m. on 10 March
+2024 in New York City:
+
+| File named for | Saved at | Forecast |
+|---|---|---|
+| 8 March | 7 March, 8:41 a.m. | 5,002 MW |
+| 9 March | 8 March, 7:21 a.m. | 5,020 MW |
+| 10 March | 9 March, 7:31 a.m. | 5,107 MW |
+
+The bid for 10 March was due on 9 March at 5 a.m. The 5,107 file came out two and a half hours after that, so a fair
+backtest may only use 5,020. If the table kept just the latest forecast, the backtest would use a number no trader had.
+So every version is kept, each with its save time.
+
+The save time comes from the zip file. R shows it without seconds, which hid a small leak: a file saved at 5:00:18 looked
+like 5:00, which would pass a 5 a.m. deadline. The code rounds up to the next minute instead.
+
+No signal uses forecasts yet. For now they are read, checked and stored.
+
 ## The signal
 
 For one zone and hour, average the last 28 known DART values. If 5 p.m. in WEST has been $3 cheaper in real time, the
@@ -49,6 +69,10 @@ One day in March has 23 hours and one in November has 25, with 1 a.m. twice. The
 really happened from elapsed time, then numbers the two 1 a.m. rows. When averaging history, the two are combined first
 so that day still counts once.
 
+Forecast files go through the same list of hours. A file that covers the March day must have 143 hours per zone over its
+six days, and one that covers the November day must have 145. The quality check counts the hours each file should have,
+so a real 23 hour day passes and a missing hour does not.
+
 ## Risk numbers
 
 - **Sharpe ratio**: average daily profit divided by its standard deviation, times the square root of 365, since power
@@ -72,7 +96,7 @@ The cost still reruns the backtest, not just the final table. The trading thresh
 costs, so a new cost can pick a different threshold.
 
 The list of zones is split from the rest of the data section. Reading a month depends on the zones but not on the date
-range, so adding a month leaves the old ones alone.
+range, so adding a month leaves the old ones alone. Forecasts are read month by month the same way.
 
 `tests/testthat/test-pipeline.R` runs the real pipeline in a temporary folder on made-up prices. It changes February
 and checks that January and March are not read again. It also raises the cost by $0.50 and checks that no price or signal
