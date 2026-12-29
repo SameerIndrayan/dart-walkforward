@@ -84,13 +84,20 @@ list(
       walkforward_cfg$train_days, walkforward_cfg$test_days, walkforward_cfg$embargo_days
     )
   ),
+  # the model is refit in every fold and the other signals pass straight through
+  tar_target(
+    fitted_signal,
+    fit_signal(signal_spec, signal_table, folds),
+    pattern = map(signal_spec, signal_table),
+    iteration = "list"
+  ),
   tar_target(
     backtest,
     backtest_signal(
-      signal_table, folds, walkforward_cfg$thresholds,
+      fitted_signal$table, folds, walkforward_cfg$thresholds,
       execution_cfg$position_mw, execution_cfg$cost_per_mwh
     ),
-    pattern = map(signal_table),
+    pattern = map(fitted_signal),
     iteration = "list"
   ),
   tar_target(volatility_sql_file, "sql/volatility.sql", format = "file"),
@@ -102,11 +109,11 @@ list(
   tar_target(
     filtered_backtest,
     filter_signal(
-      signal_table, volatility, backtest, folds, filter_cfg$cutoff_quantiles,
+      fitted_signal$table, volatility, backtest, folds, filter_cfg$cutoff_quantiles,
       execution_cfg$position_mw, execution_cfg$cost_per_mwh
     ),
     # each signal with its own finished backtest
-    pattern = map(signal_table, backtest),
+    pattern = map(fitted_signal, backtest),
     iteration = "list"
   ),
   tar_target(
@@ -121,6 +128,12 @@ list(
   tar_target(
     trials_file,
     write_table(stack_runs(c(backtest, filtered_backtest), "trials"), file.path(out_dir, "trials.csv")),
+    format = "file"
+  ),
+  # every lambda tried in every fold with its weights
+  tar_target(
+    fits_file,
+    write_table(stack_runs(fitted_signal, "fits"), file.path(out_dir, "fits.csv")),
     format = "file"
   ),
   tar_target(equity_file, plot_equity(daily, file.path(out_dir, "equity.png")), format = "file")

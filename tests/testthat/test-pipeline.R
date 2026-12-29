@@ -20,7 +20,8 @@ local_pipeline <- function(env = parent.frame()) {
     signals = list(
       lagged_dart = list(lookback_days = 7L, min_days = 3L),
       same_hour_last_week = list(days_back = 7L),
-      forecast_change = list(days_back = 7L)
+      forecast_change = list(days_back = 7L),
+      ridge = list(lookback_days = 7L, min_days = 3L, days_back = 7L, validate_days = 4L, seed = 3L, lambdas = c(0.5, 5))
     ),
     walkforward = list(train_days = 14L, test_days = 10L, embargo_days = 2L, thresholds = c(0, 1, Inf)),
     volatility_filter = list(lookback_days = 7L, min_days = 3L, cutoff_quantiles = c(0.5, 1)),
@@ -76,8 +77,8 @@ edit_config <- function(section, key, value) {
 }
 
 month_steps <- c("dam_zip", "rt_zip", "prices", "forecast_zip", "forecasts")
-signal_steps <- c("signal_sql", "signal_rows", "signal_table", "backtest", "filtered_backtest")
-all_signals <- c("lagged_dart", "same_hour_last_week", "forecast_change")
+signal_steps <- c("signal_sql", "signal_rows", "signal_table", "fitted_signal", "backtest", "filtered_backtest")
+all_signals <- c("lagged_dart", "same_hour_last_week", "forecast_change", "ridge")
 
 # names of everything that really ran with branches shown as name:month or name:signal
 run_pipeline <- function() {
@@ -96,6 +97,9 @@ run_pipeline <- function() {
   sort(setdiff(ran, c(month_steps, signal_steps)))
 }
 
+# signals that read the load forecast
+load_signals <- c("forecast_change", "ridge")
+
 report_steps <- c("daily", "summary_table", "summary_file", "equity_file")
 
 test_that("a rerun with nothing changed runs nothing", {
@@ -113,9 +117,9 @@ test_that("a changed month reruns that month and what comes after it", {
   write_month("2024-02-01", dam = 33)
   expect_setequal(run_pipeline(), c(
     "dam_zip:2024-02", "rt_zip:2024-02", "prices:2024-02",
-    "checked_prices", "bids", paste0("signal_rows:", all_signals), paste0("signal_table:", all_signals), paste0("backtest:", all_signals),
+    "checked_prices", "bids", paste0("signal_rows:", all_signals), paste0("signal_table:", all_signals), paste0("fitted_signal:", all_signals), paste0("backtest:", all_signals),
     "volatility", paste0("filtered_backtest:", all_signals),
-    "trials_file", report_steps
+    "fits_file", "trials_file", report_steps
   ))
   # bids has the same keys as before so the folds and the forecast join are skipped
   after <- targets::tar_read(checked_prices)
@@ -124,16 +128,16 @@ test_that("a changed month reruns that month and what comes after it", {
   expect_equal(unique(month(after$delivery_date[before$dam != after$dam])), 2)
 })
 
-test_that("a changed forecast month only rebuilds the signal that uses it", {
+test_that("a changed forecast month only rebuilds the signals that use it", {
   local_pipeline()
   run_pipeline()
   write_forecast_month("2024-02-01", load = 1100)
   expect_setequal(run_pipeline(), c(
     "forecast_zip:2024-02", "forecasts:2024-02", "checked_forecasts", "bid_forecasts",
-    # every signal rechecks its rows but only one has new ones
-    paste0("signal_rows:", all_signals), "signal_table:forecast_change", "backtest:forecast_change",
-    "filtered_backtest:forecast_change",
-    "trials_file", report_steps
+    # every signal rechecks its rows but only two have new ones
+    paste0("signal_rows:", all_signals), paste0("signal_table:", load_signals), paste0("fitted_signal:", load_signals),
+    paste0("backtest:", load_signals), paste0("filtered_backtest:", load_signals),
+    "fits_file", "trials_file", report_steps
   ))
   after <- targets::tar_read(checked_forecasts)
   # 2024 is a leap year so february has 29 files
@@ -156,7 +160,7 @@ test_that("a new cost keeps prices signals and folds", {
   ran <- run_pipeline()
   expect_true(all(c("execution_cfg", paste0("backtest:", all_signals), report_steps) %in% ran))
   expect_false(any(grepl("^(dam_zip|rt_zip|prices|forecast_zip|forecasts):", ran)))
-  expect_false(any(grepl("^(month|checked_prices|signal_rows.*|signal_table.*|volatility|folds)$", ran)))
+  expect_false(any(grepl("^(month|checked_prices|signal_rows.*|signal_table.*|fitted_signal.*|fits_file|volatility|folds)$", ran)))
   after <- targets::tar_read(daily)[strategy == "always_sell"]
   # half a dollar more on every mwh traded
   expect_equal(before$pnl - after$pnl, 0.5 * before$mwh)
@@ -172,7 +176,7 @@ test_that("each other section only reaches its own steps", {
   # more training pushes the first test day back a week
   edit_config("walkforward", "train_days", 21L)
   expect_setequal(work(), c(
-    "folds", paste0("backtest:", all_signals), paste0("filtered_backtest:", all_signals), "trials_file", report_steps
+    "folds", paste0("fitted_signal:", all_signals), "fits_file", paste0("backtest:", all_signals), paste0("filtered_backtest:", all_signals), "trials_file", report_steps
   ))
   # new cutoff choices keep the volatility and the unfiltered runs
   edit_config("volatility_filter", "cutoff_quantiles", c(0.8, 1))
@@ -192,13 +196,13 @@ test_that("every signal reaches the results and editing one leaves the others al
   # three thresholds in every fold for each signal
   expect_equal(trials[, .N, by = strategy]$strategy, c(all_signals, filtered_name(all_signals)))
   # and two cutoffs in every fold once filtered
-  expect_equal(trials[, .N, by = strategy]$N, rep(c(3, 2) * nrow(targets::tar_read(folds)), each = 3))
+  expect_equal(trials[, .N, by = strategy]$N, rep(c(3, 2) * nrow(targets::tar_read(folds)), each = length(all_signals)))
   before <- targets::tar_read(daily)
   # eight of the last seven days is impossible so this signal goes flat
   edit_config("signals", "lagged_dart", list(lookback_days = 7L, min_days = 8L))
   ran <- grep("_cfg$|^zones$", run_pipeline(), value = TRUE, invert = TRUE)
   expect_setequal(ran, c(
-    "signal_spec", paste0(signal_steps, ":lagged_dart"), "trials_file", report_steps
+    "signal_spec", paste0(signal_steps, ":lagged_dart"), "fits_file", "trials_file", report_steps
   ))
   after <- targets::tar_read(daily)
   edited <- c("lagged_dart", filtered_name("lagged_dart"))

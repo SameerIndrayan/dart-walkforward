@@ -21,6 +21,18 @@ signal_registry <- function() {
       sql = "sql/forecast_change.sql",
       uses_forecast = TRUE,
       settings = "days_back"
+    ),
+    ridge = list(
+      label = "Ridge regression",
+      fun = build_ridge_features,
+      sql = "sql/ridge_features.sql",
+      uses_forecast = TRUE,
+      settings = c("lookback_days", "min_days", "days_back", "validate_days", "seed"),
+      # the only setting with several values and the validation days pick one per fold
+      grid = "lambdas",
+      # what the table holds instead of a finished signal
+      features = ridge_features(),
+      fit = fit_ridge_signal
     )
   )
 }
@@ -34,12 +46,20 @@ declared_signals <- function(signals_cfg, registry = signal_registry()) {
   # registry order so tables and charts do not depend on the yaml order
   lapply(stats::setNames(nm = names(registry)), function(name) {
     settings <- signals_cfg[[name]]
-    if (!setequal(names(settings), registry[[name]]$settings)) {
-      stop(name, " needs exactly these settings: ", paste(registry[[name]]$settings, collapse = ", "))
-    }
+    grid <- registry[[name]]$grid
+    allowed <- c(registry[[name]]$settings, grid)
+    if (!setequal(names(settings), allowed)) stop(name, " needs exactly these settings: ", paste(allowed, collapse = ", "))
     # a list here would be a grid of values and that is tuning
-    single <- vapply(settings, function(x) is.numeric(x) && length(x) == 1 && x >= 1 && x == round(x), logical(1))
+    single <- vapply(settings[setdiff(names(settings), grid)], function(x) is.numeric(x) && length(x) == 1 && x >= 1 && x == round(x), logical(1))
     if (!all(single)) stop(name, " settings must each be one whole number of at least 1")
+    for (key in grid) {
+      # yaml hands back a list when whole numbers and fractions are mixed
+      values <- as.numeric(unlist(settings[[key]]))
+      if (length(values) < 2 || anyNA(values) || any(values <= 0) || anyDuplicated(values)) {
+        stop(name, " ", key, " must be at least two different numbers above 0")
+      }
+      settings[[key]] <- values
+    }
     # no function in here since targets hashes this to decide what reruns
     list(name = name, sql = registry[[name]]$sql, uses_forecast = registry[[name]]$uses_forecast, settings = settings)
   })
@@ -58,13 +78,22 @@ signal_input <- function(spec, prices, bid_forecasts) {
 
 build_signal <- function(spec, prices, deadline_hour, sql_path = spec$sql, registry = signal_registry()) {
   out <- registry[[spec$name]]$fun(prices, spec$settings, deadline_hour, sql_path)
-  needed <- c("delivery_date", "hour_local", "occurrence", "zone", "dam", "rt", "signal")
+  # a fitted signal only has its features at this point
+  value <- if (is.null(registry[[spec$name]]$fit)) "signal" else registry[[spec$name]]$features
+  needed <- c("delivery_date", "hour_local", "occurrence", "zone", "dam", "rt", value)
   if (!all(needed %in% names(out))) stop(spec$name, " did not return the signal columns")
   # same columns from every signal so the later steps cannot treat one differently
   out <- out[, needed, with = FALSE]
   out[, strategy := spec$name]
   data.table::setcolorder(out, "strategy")
   out[]
+}
+
+# most signals are done by now and only a fitted one needs the folds
+fit_signal <- function(spec, table, folds, registry = signal_registry()) {
+  fit <- registry[[spec$name]]$fit
+  if (is.null(fit)) return(list(table = table, fits = NULL))
+  fit(table, folds, spec$settings)
 }
 
 # same walk forward for every signal with the name kept on the trial log

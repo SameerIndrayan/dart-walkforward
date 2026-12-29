@@ -14,6 +14,13 @@ signals: # one fixed value per setting and nothing here is tuned
     days_back: 7
   forecast_change:
     days_back: 7 # same weekday so the work week cancels out
+  ridge:
+    lookback_days: 28 # same windows as the signals above
+    min_days: 14
+    days_back: 7
+    validate_days: 60 # last third of the training window picks lambda and the threshold
+    seed: 20240101
+    lambdas: [0.01, 0.1, 1, 10, 100] # 1 halves a lone weight and 100 leaves almost only the average
 walkforward:
   train_days: 180
   test_days: 30

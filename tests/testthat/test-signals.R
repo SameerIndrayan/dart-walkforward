@@ -1,13 +1,11 @@
-# the settings the sample run uses
-sample_specs <- function() declared_signals(read_config(repo_path("config-extract.yml"))$signals)
-
-sample_forecasts <- function() read_forecast_extract(repo_path("data", "extract", "forecasts_2024-03-01_2024-03-31.csv"))
-
 # same two joins as the pipeline so a leak in either one shows
 signal_on <- function(spec, prices, forecasts, day, sql_path = repo_path(spec$sql), join = bid_forecasts_for) {
   bids <- prices[, .(delivery_date, hour_local, occurrence, zone)]
   rows <- signal_input(spec, prices, join(bids, forecasts))
-  build_signal(spec, rows, 5, sql_path)[delivery_date == day]
+  table <- build_signal(spec, rows, 5, sql_path)
+  # train on everything up to the usual two day gap so a model that peeks shows too
+  fold <- data.table(fold = 1L, train_start = min(prices$delivery_date), train_end = day - 3L, test_start = day, test_end = day)
+  fit_signal(spec, table, fold)$table[delivery_date == day]
 }
 
 # push every forecast saved after the deadline far up in one zone and far down in the other
@@ -27,6 +25,8 @@ for (spec in sample_specs()) {
       after <- signal_on(spec, wreck_late_prices(prices, day), wreck_late_forecasts(forecasts, day), day)
       expect_identical(after$signal, before$signal)
       expect_identical(signal_to_position(after$signal, 1), signal_to_position(before$signal, 1))
+      # ridge has its first full features on march 9 so only the last two days leave it something to fit on
+      expect_equal(all(is.na(before$signal)), spec$name == "ridge" && i <= 2)
       sides <- c(sides, signal_to_position(before$signal, 0))
     }
     # both sides are traded so the check is not passing on a constant
@@ -199,7 +199,7 @@ test_that("only signals that declare the forecast can see it", {
   loads <- copy(prices)[, load_mw := 1000]
   specs <- sample_specs()
   for (spec in specs) {
-    expect_equal("load_mw" %in% names(signal_input(spec, prices, loads)), spec$name == "forecast_change")
+    expect_equal("load_mw" %in% names(signal_input(spec, prices, loads)), spec$name %in% c("forecast_change", "ridge"))
   }
   expect_error(signal_input(specs$forecast_change, prices, loads[-1]), "row for row")
 })
@@ -214,6 +214,11 @@ test_that("a signal has to be declared fully before it can run", {
   # two values would be a search over settings
   expect_error(declared_signals(modifyList(good, list(same_hour_last_week = list(days_back = c(7, 14))))), "one whole number")
   expect_error(declared_signals(modifyList(good, list(same_hour_last_week = list(days_back = 6.5)))), "one whole number")
+  # lambda is the one list allowed since the validation days pick from it
+  expect_equal(declared_signals(good)$ridge$settings$lambdas, c(0.01, 0.1, 1, 10, 100))
+  expect_error(declared_signals(modifyList(good, list(ridge = list(lambdas = c(1, 1))))), "different numbers")
+  expect_error(declared_signals(modifyList(good, list(ridge = list(lambdas = c(0, 1))))), "above 0")
+  expect_error(declared_signals(modifyList(good, list(ridge = list(validate_days = c(30, 60))))), "one whole number")
 })
 
 test_that("declared order does not follow the yaml", {
@@ -227,6 +232,7 @@ test_that("every signal goes through the same walk forward and keeps its name", 
   loads <- bid_forecasts_for(prices[, .(delivery_date, hour_local, occurrence, zone)], sample_forecasts())
   for (spec in sample_specs()) {
     table <- build_signal(spec, signal_input(spec, prices, loads), 5, repo_path(spec$sql))
+    table <- fit_signal(spec, table, folds)$table
     named <- backtest_signal(table, folds, c(0, 1, Inf), 1, 0.4)
     plain <- run_walkforward(table, folds, c(0, 1, Inf), 1, 0.4)
     expect_equal(unique(named$trials$strategy), spec$name)

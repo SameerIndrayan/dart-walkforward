@@ -54,8 +54,9 @@ filter_signal <- function(table, volatility, run, folds, quantiles, position_mw,
   thresholds <- unique(run$positions[, .(fold, threshold)])
   runs <- lapply(seq_len(nrow(folds)), function(i) {
     f <- folds[i]
-    train <- table[delivery_date >= f$train_start & delivery_date <= f$train_end]
-    test <- table[delivery_date >= f$test_start & delivery_date <= f$test_end]
+    rows <- fold_rows(table, f)
+    train <- rows$train
+    test <- rows$test
     band <- thresholds[fold == f$fold, threshold]
     scores <- score_cutoffs(train, band, quantiles, position_mw, cost_per_mwh)
     best <- pick_cutoff(scores)
