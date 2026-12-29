@@ -124,7 +124,7 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
 - The 11 zones move together, so this is much less than 11 independent bets.
 - Prices are the ones NYISO posts today. If an old price was corrected later, the backtest sees the corrected one.
 
-- NYISO saved ten of the 1,461 forecast files again after the next bid deadline. The first save time is lost, so those
-  ten count as late even if traders had an earlier copy.
+- Ten of the 1,461 forecast files carry a save time after the next day's bid deadline. If NYISO only saved them again,
+  the first time is lost, so they count as late even if traders had an earlier copy.
 
 Data source and terms are in [docs/DATA.md](docs/DATA.md).
