@@ -28,6 +28,18 @@ trial_example <- function() {
   score_trials(trials, run, filtered, 1, 0.5)
 }
 
+test_that("the study has 40 trials and every one is in the committed log", {
+  trials <- trials_from_config("config.yml")
+  # five thresholds and the picked one then three real cutoffs and the picked one
+  expect_equal(trials[, .N, by = signal]$N, rep(5 + 1 + 3 + 1, 4))
+  expect_equal(count_trials(trials), 40)
+  # change config.yml without running and committing the log and this fails
+  log <- read_trial_log(repo_path("data", "trial_log.csv"))
+  expect_equal(setdiff(trials$config_hash, log$config_hash), character(0))
+  # the hash can be worked out again from the row itself
+  expect_equal(hash_trials(log), log$config_hash)
+})
+
 test_that("every number in a trial row matches a hand worked example", {
   rows <- trial_example()
   expect_equal(rows$threshold, c("0", "2", "Inf", "picked", "picked", "picked"))
