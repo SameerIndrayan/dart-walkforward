@@ -5,7 +5,7 @@
 ### Added
 
 - Load forecasts are read as one row per zone, hour and forecast version, with the time each version was saved. The run
-  stops if a forecast is incomplete.
+  stops if a forecast is incomplete. ([#23])
 
 ### Changed
 
