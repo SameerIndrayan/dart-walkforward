@@ -4,6 +4,8 @@
 
 ### Added
 
+- Third signal: the percent change in the load forecast from the same hour a week earlier. It makes $2.47 per MWh out of
+  sample after costs, but nearly all of that comes from 2022 and it loses money in 2023 and 2024.
 - Second signal: the price gap in the same hour a week earlier. It loses $1.01 per MWh out of sample after costs, against
   $0.38 for the first signal. ([#25])
 - Signals are declared in one registry and each gets the same walk-forward test. `summary.csv` has a row per signal, and
@@ -11,10 +13,11 @@
 - Load forecasts are read as one row per zone, hour and forecast version, with the time each version was saved. The run
   stops if a forecast is incomplete. ([#23])
 - Every bid is matched to the newest load forecast saved before its deadline. When a file came out late, the bid uses
-  the version before it. No signal reads these forecasts yet, so the results are unchanged. ([#24])
+  the version before it. ([#24])
 
 ### Changed
 
+- The committed sample now has every March 2024 load forecast, not five, so the new signal can trade in it.
 - The `signal` section of the config is now `signals`, with one block of settings per signal.
 - Changing one part of the config reruns only the steps that use it. A new cost no longer reads prices or builds signals
   again, and adding a month only reads the new one. ([#22])
