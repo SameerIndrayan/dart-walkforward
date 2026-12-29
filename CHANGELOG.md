@@ -4,6 +4,9 @@
 
 ### Added
 
+- 95% block-bootstrap intervals in `summary.csv` for Sharpe, net profit per MWh and the difference from each baseline. The load
+  signal's Sharpe of 1.34 has an interval of 0.73 to 2.28. For every other signal the interval includes zero. The block length, number
+  of resamples, level and seed are in a new `bootstrap` section of the config.
 - Append-only trial log in `data/trial_log.csv`: one row for each signal, threshold and cutoff tried, with settings, dates,
   training and out-of-sample results and a hash. The full study has 40 setups. Reruns add nothing, and a test fails if
   `config.yml` has a setup the log does not. ([#29])

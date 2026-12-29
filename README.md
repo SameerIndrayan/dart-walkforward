@@ -44,6 +44,8 @@ enough to make money after costs. Two things make it easy to fool yourself:
 6. Trade 1 MW per zone and hour. Sell day-ahead if the signal is positive, buy if negative. Charge $0.3833 per MWh: the
    $0.1333 NYISO fee for 2024 plus $0.25 of slippage, which is my assumption.
 7. Compare with two baselines on the same days: always sell day-ahead, and a random direction.
+8. Put a 95% interval on the Sharpe ratio, the net profit per MWh and the difference from each baseline. The 1,279 test days
+   are redrawn 10,000 times in blocks of 14 days, and every strategy gets the same days each time.
 
 2025 is kept as a holdout. The code refuses to load it for now.
 
@@ -74,6 +76,8 @@ flowchart LR
   V --> W
   W --> G
   G --> H[risk summary]
+  G --> Y[block bootstrap intervals]
+  Y --> H
   H --> I[summary.csv, trials.csv, equity.png]
   K --> J[fits.csv]
   F -->|every fixed threshold| T[trial_log.csv, append only]
@@ -96,11 +100,12 @@ Each section of `config.yml` is tracked separately, so an edit reruns only the s
 | `volatility_filter` | the filtered backtests and results, and volatility if its window changed |
 | `execution` (size and costs) | backtests and results |
 | `baseline` | results only |
+| `bootstrap` | the intervals and `summary.csv` |
 
 Results include the trial log, so any change to the settings of a full run adds rows to `data/trial_log.csv`.
 
 On the full study, changing the slippage reads no prices again and takes 25 seconds for all four signals with and without
-the filter (one run on my laptop).
+the filter (one run on my laptop). The intervals were added after that and take about 4 seconds more.
 
 ## Results
 
@@ -121,6 +126,46 @@ Out of sample, 2 July 2021 to 31 December 2024 (1,279 days, 43 test windows), af
 | Random direction | 337,667 | -$108,225 | -$0.32 | -2.37 | $110,004 | $1,365 | -$3,510 | 29.9% |
 
 ![Cumulative net profit and loss of the four signals without and with the volatility filter, next to both baselines](docs/img/equity.png)
+
+**How much could be luck?** The brackets are 95% block-bootstrap intervals. They are in `summary.csv` next to each number, in the
+columns ending in `_low` and `_high`.
+
+| Strategy | Sharpe | Net per MWh |
+|---|---|---|
+| Lagged DART signal | -0.45 (-2.06 to 1.39) | -$0.38 (-$2.10 to $1.09) |
+| Same hour last week | -0.97 (-2.05 to 0.41) | -$1.01 (-$2.65 to $0.34) |
+| Load forecast change | 1.34 (0.73 to 2.28) | $2.47 ($0.64 to $5.05) |
+| Ridge regression | 0.71 (-0.43 to 1.43) | $2.75 (-$0.65 to $7.62) |
+| Lagged DART, filtered | -0.32 (-1.68 to 1.38) | -$0.24 (-$1.48 to $0.96) |
+| Same hour last week, filtered | -1.09 (-2.15 to 0.29) | -$1.15 (-$2.85 to $0.25) |
+| Load forecast change, filtered | 1.23 (0.64 to 2.30) | $2.39 ($0.51 to $5.19) |
+| Ridge regression, filtered | 0.33 (-0.95 to 1.14) | $0.75 (-$1.50 to $3.31) |
+| Always sell day-ahead | -0.46 (-1.28 to 0.81) | -$0.51 (-$1.74 to $0.54) |
+| Random direction | -2.37 (-4.89 to -0.72) | -$0.32 (-$0.47 to -$0.13) |
+
+The next table is the strategy minus the baseline. An interval that includes zero means the gap could be luck.
+
+| Strategy | Sharpe minus always sell | Sharpe minus random | Net per MWh minus always sell | Net per MWh minus random |
+|---|---|---|---|---|
+| Lagged DART signal | 0.01 (-1.56 to 1.77) | 1.92 (-1.02 to 5.59) | $0.13 (-$1.30 to $1.48) | -$0.06 (-$1.91 to $1.47) |
+| Same hour last week | -0.51 (-1.75 to 0.78) | 1.40 (-0.53 to 4.34) | -$0.50 (-$2.08 to $1.04) | -$0.69 (-$2.31 to $0.66) |
+| Load forecast change | 1.79 (0.25 to 3.23) | 3.70 (2.20 to 6.64) | $2.98 ($0.35 to $6.64) | $2.79 ($1.03 to $5.25) |
+| Ridge regression | 1.17 (-0.89 to 2.46) | 3.08 (1.68 to 5.75) | $3.26 (-$0.85 to $9.10) | $3.07 (-$0.29 to $7.80) |
+| Lagged DART, filtered | 0.14 (-1.08 to 1.56) | 2.05 (-0.59 to 5.61) | $0.27 (-$0.68 to $1.23) | $0.08 (-$1.30 to $1.34) |
+| Same hour last week, filtered | -0.63 (-1.89 to 0.68) | 1.28 (-0.66 to 4.23) | -$0.64 (-$2.32 to $0.92) | -$0.83 (-$2.52 to $0.56) |
+| Load forecast change, filtered | 1.69 (0.16 to 3.17) | 3.60 (2.12 to 6.66) | $2.90 ($0.22 to $6.72) | $2.71 ($0.88 to $5.38) |
+| Ridge regression, filtered | 0.79 (-1.29 to 2.08) | 2.69 (1.16 to 5.30) | $1.26 (-$1.56 to $4.67) | $1.07 (-$1.15 to $3.56) |
+
+- Only the load signal, with and without the filter, has intervals above zero for both numbers and against both baselines. No
+  other signal can be told apart from zero, or from always selling.
+- That does not prove the load signal. The intervals treat it as the only idea tried, and it is the best of 40 setups. They
+  also assume a year like 2022 is as likely to come back as it was in this sample. On 2023 and 2024 alone its Sharpe
+  is -0.48, with an interval from -1.79 to 0.73.
+- Ridge makes more per MWh than the load signal, but its interval runs from -$0.65 to $7.62. A few storm days decide it.
+- Beating the random baseline on Sharpe is easy. It pays costs every hour and its daily profit is small and steady, so its
+  Sharpe is very negative. A strategy that never trades would beat it by 2.37.
+- I fixed the 14 day block and the seed before running this on the full study. Blocks of 1, 7, 28 and 56 days, and a second seed,
+  move the ends of the intervals but not which side of zero the load signal's are on.
 
 **The load forecast signal made money, but nearly all of it in 2022.** The total looks good and I would not trust it yet:
 
@@ -254,7 +299,8 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
   run, and each cutoff comes from training days, but the idea itself comes from the test period. Only new data can test it fairly.
 - The load signal compares two forecasts. It does not measure how wrong a forecast turned out to be, and other traders
   can see the same public file.
-- No confidence intervals yet, so I cannot say how much of the gap between strategies is luck.
+- The intervals cover luck in which days came up. They do not cover the 40 tries, a market that changes, or the choice of
+  thresholds, which stay as picked. The random baseline is one set of coin flips.
 - The $0.25 slippage is a guess. The 2024 fee is used for every year, and other settlement charges and collateral are
   left out.
 - Every bid is assumed to clear and to have no effect on the price.
