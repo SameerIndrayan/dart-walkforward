@@ -49,6 +49,20 @@ flowchart LR
 `targets` runs these steps and skips the ones whose inputs did not change. Each box is one file in `R/`. The
 point-in-time join is in `sql/lagged_dart.sql`.
 
+Each section of `config.yml` is tracked separately, so an edit reruns only the steps that use it:
+
+| Change | What reruns |
+|---|---|
+| one monthly price file | that month, then everything after the quality check |
+| `last_month` moved later | the new months, then everything after the quality check |
+| `signal` or `timing` | signal, folds, backtest and results |
+| `walkforward` | folds, backtest and results |
+| `execution` (size and costs) | backtest and results |
+| `baseline` | results only |
+
+On the full study, changing the slippage used to read all 48 months again and took 22.9 seconds. It now reads none and
+takes 4.2 seconds (one run each on my laptop).
+
 ## Results
 
 Out of sample, 2 July 2021 to 31 December 2024 (1,279 days, 43 test windows), after costs. Produced by

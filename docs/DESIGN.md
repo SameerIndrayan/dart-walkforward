@@ -61,3 +61,4 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - Staying flat is one of the walk-forward choices, so a signal with no training edge is not forced to trade.
 - Signals are averaged as exact decimals in DuckDB. Floating point sums across threads made results change between runs.
 - The foundation uses 2021 to 2024 for research and keeps 2025 as the single holdout.
+- Each config section is its own target, and zones are split from the date range, so an edit reruns only the steps that use it.
