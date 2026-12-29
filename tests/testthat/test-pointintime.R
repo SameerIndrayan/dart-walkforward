@@ -46,3 +46,11 @@ test_that("no rows are gained or lost in the join", {
   prices <- flat_prices("2024-03-08", 5, zones = c("WEST", "NORTH"))
   expect_equal(nrow(signals_for(prices)), nrow(prices))
 })
+
+test_that("row order cannot change the signal by even one bit", {
+  prices <- read_extract(repo_path("data", "extract", "prices_2024-03-01_2024-03-31.csv"))
+  set.seed(3)
+  shuffled <- prices[sample(.N)]
+  # identical and not expect_equal since a tiny wobble can cross a threshold
+  expect_identical(signals_for(shuffled, 7, 3)$signal, signals_for(prices, 7, 3)$signal)
+})

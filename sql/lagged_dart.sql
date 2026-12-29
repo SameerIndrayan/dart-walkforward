@@ -4,7 +4,10 @@ with target as (
 ),
 history as (
   -- average the repeated november hour so one day is one vote
-  select delivery_date, hour_local, zone, available_at, avg(dam - rt) as dart
+  select
+    delivery_date, hour_local, zone, available_at,
+    -- exact decimals since summing floats in parallel gives a different last digit each run
+    cast(avg(cast(dam - rt as decimal(12, 2))) as decimal(12, 4)) as dart
   from prices
   group by delivery_date, hour_local, zone, available_at
 )
