@@ -71,3 +71,11 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
   sides are about equally old. It is a percent so large and small zones share the threshold list, and more load means buy.
 - A signal says in the registry whether it uses the forecast. Only then does its table get a load column, so a price signal
   cannot read it and does not rerun when a forecast file changes.
+- The volatility filter is a second pass over each signal and not a signal of its own. It keeps the thresholds the first pass
+  chose, so the difference between the two rows comes only from the filter.
+- The filter was thought of after seeing the December 2022 loss, so its 2021 to 2024 result is not a clean out-of-sample
+  test. Its window (28 days, same as lagged DART) and its choices (50%, 75%, 90%, no filter) were committed before the full run.
+- One dollar cutoff is used for all zones and hours in a window. It works as a risk limit, so it mostly hits the zones and
+  hours that swing most. Test days with unknown volatility stand aside when a cutoff is on.
+- "No filter" must be a choice, and it wins ties. Without it the filter could never lose in training.
+- Volatility is computed from exact decimal sums, because DuckDB's own standard deviation uses floats.
