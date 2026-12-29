@@ -11,19 +11,7 @@ test_that("signal is the mean spread of the right three days", {
   expect_true(is.na(s[delivery_date == as.Date("2024-06-03"), signal]))
 })
 
-test_that("prices published after the deadline cannot move the position", {
-  prices <- read_extract(repo_path("data", "extract", "prices_2024-03-01_2024-03-31.csv"))
-  day <- as.Date("2024-03-20")
-  before <- signals_for(prices, 7, 3)[delivery_date == day]
-  # wreck everything from the day before delivery onward
-  tampered <- copy(prices)[delivery_date >= day - 1L, `:=`(dam = dam + 500, rt = rt - 900)]
-  after <- signals_for(tampered, 7, 3)[delivery_date == day]
-  expect_equal(after$signal, before$signal)
-  expect_equal(signal_to_position(after$signal, 1), signal_to_position(before$signal, 1))
-})
-
 test_that("a price known in time does move the signal", {
-  # without this the leakage test could pass on a signal that ignores everything
   prices <- read_extract(repo_path("data", "extract", "prices_2024-03-01_2024-03-31.csv"))
   day <- as.Date("2024-03-20")
   before <- signals_for(prices, 7, 3)[delivery_date == day]

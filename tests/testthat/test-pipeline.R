@@ -17,7 +17,10 @@ local_pipeline <- function(env = parent.frame()) {
       holdout_start = "2025-01-01", zones = "WEST"
     ),
     timing = list(bid_deadline_hour = 5L),
-    signal = list(lookback_days = 7L, min_days = 3L),
+    signals = list(
+      lagged_dart = list(lookback_days = 7L, min_days = 3L),
+      same_hour_last_week = list(days_back = 7L)
+    ),
     walkforward = list(train_days = 14L, test_days = 10L, embargo_days = 2L, thresholds = c(0, 1, Inf)),
     execution = list(position_mw = 1, fee_per_mwh = 0.1, slippage_per_mwh = 0.2),
     baseline = list(random_seed = 7L)
@@ -71,21 +74,24 @@ edit_config <- function(section, key, value) {
 }
 
 month_steps <- c("dam_zip", "rt_zip", "prices", "forecast_zip", "forecasts")
+signal_steps <- c("signal_sql", "signal_table", "backtest")
+both_signals <- c("lagged_dart", "same_hour_last_week")
 
-# names of everything that really ran with branches shown as name:month
+# names of everything that really ran with branches shown as name:month or name:signal
 run_pipeline <- function() {
   targets::tar_make(reporter = "silent")
   progress <- targets::tar_progress()
   ran <- progress$name[progress$progress == "completed"]
   meta <- targets::tar_meta(fields = "children")
-  months <- targets::tar_read(month)
-  for (stem in month_steps) {
+  months <- substr(targets::tar_read(month), 1, 7)
+  for (stem in c(month_steps, signal_steps)) {
+    labels <- if (stem %in% month_steps) months else both_signals
     branches <- meta$children[[match(stem, meta$name)]]
     hit <- match(ran, branches)
-    ran[!is.na(hit)] <- paste0(stem, ":", substr(months[hit[!is.na(hit)]], 1, 7))
+    ran[!is.na(hit)] <- paste0(stem, ":", labels[hit[!is.na(hit)]])
   }
   # the parent of a branch set is only bookkeeping
-  sort(setdiff(ran, month_steps))
+  sort(setdiff(ran, c(month_steps, signal_steps)))
 }
 
 report_steps <- c("daily", "summary_table", "summary_file", "equity_file")
@@ -105,9 +111,10 @@ test_that("a changed month reruns that month and what comes after it", {
   write_month("2024-02-01", dam = 33)
   expect_setequal(run_pipeline(), c(
     "dam_zip:2024-02", "rt_zip:2024-02", "prices:2024-02",
-    "checked_prices", "bids", "signal_table", "folds", "backtest", "trials_file", report_steps
+    "checked_prices", "bids", paste0("signal_table:", both_signals), paste0("backtest:", both_signals),
+    "trials_file", report_steps
   ))
-  # bids has the same keys as before so the forecast join above is skipped
+  # bids has the same keys as before so the folds and the forecast join are skipped
   after <- targets::tar_read(checked_prices)
   # 29 days of 24 hours moved and nothing else did
   expect_equal(sum(before$dam != after$dam), 29 * 24)
@@ -136,9 +143,9 @@ test_that("a new cost keeps prices signals and folds", {
   before <- targets::tar_read(daily)[strategy == "always_sell"]
   edit_config("execution", "slippage_per_mwh", 0.7)
   ran <- run_pipeline()
-  expect_true(all(c("execution_cfg", "backtest", report_steps) %in% ran))
+  expect_true(all(c("execution_cfg", paste0("backtest:", both_signals), report_steps) %in% ran))
   expect_false(any(grepl("^(dam_zip|rt_zip|prices|forecast_zip|forecasts):", ran)))
-  expect_false(any(c("month", "checked_prices", "signal_table", "folds") %in% ran))
+  expect_false(any(grepl("^(month|checked_prices|signal_table.*|folds)$", ran)))
   after <- targets::tar_read(daily)[strategy == "always_sell"]
   # half a dollar more on every mwh traded
   expect_equal(before$pnl - after$pnl, 0.5 * before$mwh)
@@ -153,11 +160,27 @@ test_that("each other section only reaches its own steps", {
   expect_setequal(work(), report_steps)
   # more training pushes the first test day back a week
   edit_config("walkforward", "train_days", 21L)
-  expect_setequal(work(), c("folds", "backtest", "trials_file", report_steps))
-  edit_config("signal", "lookback_days", 5L)
-  ran <- work()
-  expect_true("signal_table" %in% ran)
-  expect_false(any(grepl("prices|forecast", ran)))
+  expect_setequal(work(), c("folds", paste0("backtest:", both_signals), "trials_file", report_steps))
+})
+
+test_that("both signals reach the results and editing one leaves the other alone", {
+  local_pipeline()
+  run_pipeline()
+  expect_equal(targets::tar_read(summary_table)$strategy, c(both_signals, "always_sell", "random"))
+  trials <- fread("output/raw/trials.csv")
+  # three thresholds in every fold for each signal
+  expect_equal(trials[, .N, by = strategy]$strategy, both_signals)
+  expect_equal(trials[, .N, by = strategy]$N, rep(3 * nrow(targets::tar_read(folds)), 2))
+  before <- targets::tar_read(daily)
+  # eight of the last seven days is impossible so this signal goes flat
+  edit_config("signals", "lagged_dart", list(lookback_days = 7L, min_days = 8L))
+  ran <- grep("_cfg$|^zones$", run_pipeline(), value = TRUE, invert = TRUE)
+  expect_setequal(ran, c(
+    "signal_spec", paste0(signal_steps, ":lagged_dart"), "trials_file", report_steps
+  ))
+  after <- targets::tar_read(daily)
+  expect_equal(sum(after[strategy == "lagged_dart", mwh]), 0)
+  expect_equal(after[strategy != "lagged_dart"], before[strategy != "lagged_dart"])
 })
 
 test_that("adding a month only reads the new one", {
@@ -165,7 +188,7 @@ test_that("adding a month only reads the new one", {
   run_pipeline()
   edit_config("data", "last_month", "2024-04-01")
   ran <- run_pipeline()
-  expect_equal(grep(":", ran, value = TRUE), c(
+  expect_equal(grep(":2024", ran, value = TRUE), c(
     "dam_zip:2024-04", "forecast_zip:2024-04", "forecasts:2024-04", "prices:2024-04", "rt_zip:2024-04"
   ))
 })

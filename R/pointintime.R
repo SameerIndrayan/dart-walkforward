@@ -1,4 +1,4 @@
-build_signal_table <- function(prices, lookback_days, min_days, deadline_hour, sql_path = "sql/lagged_dart.sql") {
+build_signal_table <- function(prices, settings, deadline_hour, sql_path) {
   days <- unique(prices$delivery_date)
   # work the times out once per day then join since date parsing is slow
   clock <- data.table::data.table(
@@ -9,9 +9,10 @@ build_signal_table <- function(prices, lookback_days, min_days, deadline_hour, s
   timed <- merge(prices, clock, by = "delivery_date")
 
   sql <- paste(readLines(sql_path), collapse = "\n")
-  # as.integer means only whole numbers can land in the query
-  sql <- gsub("{lookback_days}", as.integer(lookback_days), sql, fixed = TRUE)
-  sql <- gsub("{min_days}", as.integer(min_days), sql, fixed = TRUE)
+  for (name in names(settings)) {
+    # as.integer means only whole numbers can land in the query
+    sql <- gsub(paste0("{", name, "}"), as.integer(settings[[name]]), sql, fixed = TRUE)
+  }
   query_tables(list(prices = timed), sql)
 }
 

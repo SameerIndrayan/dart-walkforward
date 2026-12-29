@@ -1,12 +1,21 @@
 compare_strategies <- function(positions, position_mw, cost_per_mwh, seed) {
-  # every strategy is scored on the same out of sample rows
-  books <- list(
-    lagged_dart = positions$position_mw,
-    always_sell = always_sell_position(positions, position_mw),
-    random = random_position(positions, position_mw, seed)
+  runs <- split(positions, by = "strategy")
+  # any signal gives the baselines their rows since they must all match
+  rows <- runs[[1]]
+  market <- c("delivery_date", "hour_local", "occurrence", "zone", "dam", "rt")
+  for (run in runs) {
+    same <- isTRUE(all.equal(run[, market, with = FALSE], rows[, market, with = FALSE]))
+    if (!same) stop("signals were not tested on the same rows: ", run$strategy[1])
+  }
+  books <- c(
+    lapply(runs, `[[`, "position_mw"),
+    list(
+      always_sell = always_sell_position(rows, position_mw),
+      random = random_position(rows, position_mw, seed)
+    )
   )
   data.table::rbindlist(
-    lapply(books, function(p) daily_pnl(positions, p, cost_per_mwh)),
+    lapply(books, function(p) daily_pnl(rows, p, cost_per_mwh)),
     idcol = "strategy"
   )
 }
@@ -15,14 +24,22 @@ summarise_strategies <- function(daily) {
   daily[, risk_summary(.SD), by = strategy]
 }
 
+strategy_labels <- function() {
+  signals <- vapply(signal_registry(), `[[`, character(1), "label")
+  c(signals, always_sell = "Always sell day-ahead", random = "Random direction")
+}
+
 plot_equity <- function(daily, path) {
   curve <- data.table::copy(daily)[, equity := cumsum(pnl), by = strategy]
-  labels <- c(lagged_dart = "Lagged DART signal", always_sell = "Always sell day-ahead", random = "Random direction")
+  labels <- strategy_labels()
+  # baselines keep their colours when a signal is added
+  signal_colours <- c("#0072B2", "#009E73", "#CC79A7", "#E69F00", "#56B4E9")
+  colours <- c(signal_colours[seq_len(length(labels) - 2)], "#D55E00", "grey45")
   curve[, strategy := factor(labels[strategy], levels = labels)]
   figure <- ggplot2::ggplot(curve, ggplot2::aes(delivery_date, equity, colour = strategy)) +
     ggplot2::geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey60") +
     ggplot2::geom_line(linewidth = 0.6) +
-    ggplot2::scale_colour_manual(values = c("#0072B2", "#D55E00", "grey45")) +
+    ggplot2::scale_colour_manual(values = stats::setNames(colours, labels)) +
     ggplot2::scale_y_continuous(labels = function(x) format(x, big.mark = ",", scientific = FALSE)) +
     ggplot2::labs(
       x = NULL, y = "Cumulative net P&L (USD)", colour = NULL,

@@ -18,12 +18,12 @@
     "time-series signal research"
   ],
   "bullets": [
-    "Built a walk-forward backtest in R and DuckDB over 385,704 NYISO power prices; Sharpe fell from 1.04 to -0.45"
+    "Built a walk-forward backtest of two signals in R on 385,704 NYISO power prices; best Sharpe fell 1.04 to -0.45"
   ],
   "summary": {
-    "what": "A backtest of whether recent gaps between day-ahead and real-time power prices in New York predict the next gap well enough to trade after costs.",
-    "how": "R functions run by a targets pipeline. DuckDB SQL joins each bid only to prices published before the deadline, then rolling 180-day training windows pick a threshold for the next 30 days.",
+    "what": "A backtest of whether past gaps between day-ahead and real-time power prices in New York predict the next gap well enough to trade after costs. It tests a 28-day average and the same hour last week.",
+    "how": "R functions run by a targets pipeline. Signals are declared in a registry with fixed settings. DuckDB SQL joins each bid only to prices published before the deadline, then rolling 180-day training windows pick a threshold for the next 30 days.",
     "hardest": "Making sure no decision used information from after the 5 a.m. bid deadline, and tracking down why two identical runs gave slightly different results because of floating point sums.",
-    "say": "I tested whether the recent day-ahead versus real-time price gap in New York power predicts the next one. It looked good in training, with a Sharpe near 1, but lost money out of sample after costs, mostly in the December 2022 storm. The main lesson was how much depends on using only what was known at bid time."
+    "say": "I tested whether past day-ahead versus real-time price gaps in New York power predict the next one, using a 28-day average and the same hour last week. The average looked good in training, with a Sharpe near 1, but both lost money out of sample after costs. The main lesson was how much depends on using only what was known at bid time."
   }
 }

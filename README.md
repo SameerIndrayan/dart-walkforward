@@ -1,6 +1,6 @@
 # dart-walkforward
 
-A walk-forward backtest of a trading signal on the New York power market, written in R. It uses real NYISO prices,
+A walk-forward backtest of two simple trading signals on the New York power market, written in R. It uses real NYISO prices,
 charges costs on every trade, and only lets each decision see prices that were already published.
 
 ## Problem
@@ -9,8 +9,8 @@ In New York's wholesale market the same megawatt-hour has two prices: one set th
 on the day (real-time). A virtual trader bets on the gap, called DART (day-ahead minus real-time), and never delivers
 any power. Bids are due by 5 a.m. on the day before delivery.
 
-The question here is whether the recent average gap for a zone and hour predicts tomorrow's gap well enough to make
-money after costs. Two things make it easy to fool yourself:
+The question here is whether past gaps for a zone and hour predict tomorrow's gap well enough to make money after
+costs. Two things make it easy to fool yourself:
 
 - using a price or forecast that was not out yet at 5 a.m.
 - picking settings on the same days you report
@@ -21,9 +21,13 @@ money after costs. Two things make it easy to fool yourself:
 2. Stop the run if any zone-hour is missing or repeated. Days with 23 or 25 hours are handled. NYISO's daily load
    forecasts are read and checked the same way, each with the time it was saved. Every bid is
    joined to the newest forecast saved before its deadline. No signal uses that forecast yet.
-3. For each zone and hour, average DART over the last 28 days that were fully published before the bid deadline.
-   For delivery on day D that window ends on D-2.
-4. Every 30 days, look at the previous 180 days and choose how big the signal has to be before trading. The choices are
+3. Build two signals for each zone and hour, using only days that were fully published before the bid deadline:
+   - **Lagged DART**: the average gap over the last 28 such days. For delivery on day D that window ends on D-2.
+   - **Same hour last week**: the gap in the same hour on day D-7.
+
+   Each signal is declared in `R/signals.R` with its settings fixed in `config.yml`. The run stops if a signal is in one
+   place and not the other.
+4. Test each signal the same way. Every 30 days, look at the previous 180 days and choose how big the signal has to be before trading. The choices are
    $0, $1, $2, $5, or never trade. Two days are skipped between the training and test windows.
 5. Trade 1 MW per zone and hour. Sell day-ahead if the signal is positive, buy if negative. Charge $0.3833 per MWh: the
    $0.1333 NYISO fee for 2024 plus $0.25 of slippage, which is my assumption.
@@ -46,7 +50,8 @@ flowchart LR
   L --> M[forecast quality check]
   M -->|DuckDB as-of join| N[forecast known at bid time]
   D -->|zone-hours to bid on| N
-  D -->|DuckDB SQL| E[point-in-time signal]
+  D -->|DuckDB SQL| E[point-in-time signals]
+  R[signal registry] --> E
   E --> F[walk-forward folds]
   F --> G[execution and costs]
   G --> H[risk summary]
@@ -54,7 +59,7 @@ flowchart LR
 ```
 
 `targets` runs these steps and skips the ones whose inputs did not change. Each box is one file in `R/`. The
-point-in-time joins are in `sql/lagged_dart.sql` (prices) and `sql/bid_forecast.sql` (forecasts).
+point-in-time joins are in `sql/`: one file per signal, and `bid_forecast.sql` for the forecasts.
 
 Each section of `config.yml` is tracked separately, so an edit reruns only the steps that use it:
 
@@ -63,14 +68,14 @@ Each section of `config.yml` is tracked separately, so an edit reruns only the s
 | one monthly price file | that month, then everything after the quality check |
 | one monthly forecast file | that month, the forecast check and the forecast join |
 | `last_month` moved later | the new months, then everything after the quality checks |
-| `signal` | signal, folds, backtest and results |
-| `timing` | the same, plus the forecast join |
+| one signal under `signals` | that signal and its backtest, then results |
+| `timing` | every signal and backtest, results, and the forecast join |
 | `walkforward` | folds, backtest and results |
 | `execution` (size and costs) | backtest and results |
 | `baseline` | results only |
 
-On the full study, changing the slippage used to read all 48 months again and took 22.9 seconds. It now reads none and
-takes 4.2 seconds (one run each on my laptop).
+On the full study, changing the slippage reads no prices again and takes 7.7 seconds with both signals (one run on my
+laptop).
 
 ## Results
 
@@ -80,16 +85,26 @@ Out of sample, 2 July 2021 to 31 December 2024 (1,279 days, 43 test windows), af
 | Strategy | MWh traded | Net P&L | Net per MWh | Sharpe | Max drawdown | 95% daily shortfall | Worst day | Hit rate |
 |---|---|---|---|---|---|---|---|---|
 | Lagged DART signal | 116,431 | -$44,045 | -$0.38 | -0.45 | $112,503 | $3,263 | -$17,555 | 45.4% |
+| Same hour last week | 71,604 | -$72,124 | -$1.01 | -0.97 | $100,378 | $3,044 | -$19,120 | 51.7% |
 | Always sell day-ahead | 337,667 | -$172,492 | -$0.51 | -0.46 | $350,350 | $12,469 | -$148,163 | 55.2% |
 | Random direction | 337,667 | -$108,225 | -$0.32 | -2.37 | $110,004 | $1,365 | -$3,510 | 29.9% |
 
-![Cumulative net profit and loss of the signal and both baselines](docs/img/equity.png)
+![Cumulative net profit and loss of both signals and both baselines](docs/img/equity.png)
 
-**The signal does not make money.** Before costs it earned about half a cent per MWh, so almost any fee wipes it out.
+**Neither signal makes money.** Before costs, lagged DART earned about half a cent per MWh, so almost any fee wipes it
+out. Same hour last week lost $0.62 per MWh even before costs.
 
-- The settings chosen in training had an average Sharpe of 1.04 on the training days. Out of sample the result was
-  -0.45. The first number is what I would have reported without walk-forward testing.
-- Most of the damage came in one month. The signal lost $93,879 in December 2022, when a winter storm pushed New York
+- The thresholds chosen in training looked good on the training days and not after. The first number is what I would
+  have reported without walk-forward testing:
+
+  | Signal | Average training Sharpe | Out-of-sample Sharpe | Windows that chose not to trade |
+  |---|---|---|---|
+  | Lagged DART | 1.04 | -0.45 | 14 of 43 |
+  | Same hour last week | 0.62 | -0.97 | 27 of 43 |
+
+- One past day is a noisier guess than an average of 28. Same hour last week made money on 51.7% of the days it traded,
+  but its losing days were larger. Its worst month was August 2022, at -$37,872.
+- Most of the damage to lagged DART came in one month. It lost $93,879 in December 2022, when a winter storm pushed New York
   City real-time prices above $3,000. The other months together made money, but you cannot drop the bad month after
   seeing it.
 - Always selling day-ahead won on 55% of days and still lost the most. A few price spikes cost more than all the small
@@ -116,11 +131,14 @@ Run the full study. This downloads 144 monthly files from NYISO the first time (
 Rscript -e 'targets::tar_make()'
 ```
 
-The sample is only there to show that the code runs. Its 15 test days say nothing about the signal.
+The sample is only there to show that the code runs. Its 15 test days say nothing about the signals.
 
 ## Limitations
 
-- One signal so far, and it uses prices only. The others planned are in [docs/ROADMAP.md](docs/ROADMAP.md).
+- Two signals so far, and both use prices only. The others planned are in [docs/ROADMAP.md](docs/ROADMAP.md).
+- Same hour last week was added after I had seen the lagged DART results on these years. Its 7 days were fixed before it
+  was run and nothing was changed after. Every signal and threshold tried is in `trials.csv`, but the results are not
+  adjusted for the number of tries yet.
 - No confidence intervals yet, so I cannot say how much of the gap between strategies is luck.
 - The $0.25 slippage is a guess. The 2024 fee is used for every year, and other settlement charges and collateral are
   left out.

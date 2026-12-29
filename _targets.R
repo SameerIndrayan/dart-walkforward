@@ -37,7 +37,7 @@ config_targets <- list(
   # split from data_cfg so adding a month does not reparse the old ones
   tar_target(zones, data_cfg$zones),
   tar_target(timing_cfg, cfg$timing),
-  tar_target(signal_cfg, cfg$signal),
+  tar_target(signals_cfg, cfg$signals),
   tar_target(walkforward_cfg, cfg$walkforward),
   tar_target(execution_cfg, cfg$execution),
   tar_target(baseline_cfg, cfg$baseline)
@@ -59,37 +59,44 @@ list(
     bid_forecasts,
     join_bid_forecasts(bids, checked_forecasts, timing_cfg$bid_deadline_hour, forecast_sql_file)
   ),
-  tar_target(sql_file, "sql/lagged_dart.sql", format = "file"),
+  # one branch per signal so editing one leaves the others alone
+  tar_target(signal_spec, declared_signals(signals_cfg), iteration = "list"),
+  tar_target(signal_sql, signal_spec$sql, pattern = map(signal_spec), format = "file"),
   tar_target(
     signal_table,
-    build_signal_table(
-      checked_prices, signal_cfg$lookback_days, signal_cfg$min_days,
-      timing_cfg$bid_deadline_hour, sql_file
-    )
+    build_signal(signal_spec, checked_prices, timing_cfg$bid_deadline_hour, signal_sql),
+    pattern = map(signal_spec, signal_sql)
   ),
   tar_target(
     folds,
     make_folds(
-      min(signal_table$delivery_date), max(signal_table$delivery_date),
+      # days come from the prices so every signal gets the same windows
+      min(bids$delivery_date), max(bids$delivery_date),
       walkforward_cfg$train_days, walkforward_cfg$test_days, walkforward_cfg$embargo_days
     )
   ),
   tar_target(
     backtest,
-    run_walkforward(
+    backtest_signal(
       signal_table, folds, walkforward_cfg$thresholds,
       execution_cfg$position_mw, execution_cfg$cost_per_mwh
-    )
+    ),
+    pattern = map(signal_table),
+    iteration = "list"
   ),
   tar_target(
     daily,
     compare_strategies(
-      backtest$positions, execution_cfg$position_mw,
+      stack_runs(backtest, "positions"), execution_cfg$position_mw,
       execution_cfg$cost_per_mwh, baseline_cfg$random_seed
     )
   ),
   tar_target(summary_table, summarise_strategies(daily)),
   tar_target(summary_file, write_table(summary_table, file.path(out_dir, "summary.csv")), format = "file"),
-  tar_target(trials_file, write_table(backtest$trials, file.path(out_dir, "trials.csv")), format = "file"),
+  tar_target(
+    trials_file,
+    write_table(stack_runs(backtest, "trials"), file.path(out_dir, "trials.csv")),
+    format = "file"
+  ),
   tar_target(equity_file, plot_equity(daily, file.path(out_dir, "equity.png")), format = "file")
 )
