@@ -86,3 +86,10 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - Scaling is done in this repo and not inside glmnet, so a test can check that only fit days are used. The gap is scaled too, so
   one list of lambdas means the same thing in calm and wild months.
 - The ridge inputs, lambdas and split were committed before the full run.
+- The trial log (`data/trial_log.csv`) is committed and only ever appended to. One row is one signal with one threshold rule
+  and one cutoff rule over the whole study, so 40 rows today. Rows per window stay in `trials.csv`.
+- A fixed threshold or cutoff is scored on the test days only for the log. Nothing downstream reads those numbers.
+- The hash covers signal, threshold, cutoff, settings and dates. A changed result under an old hash adds a row and does not
+  replace one, and trials are counted by distinct hash.
+- Only settings that can change that row are hashed. A new cutoff list leaves the unfiltered rows alone.
+- Lambdas are not separate trials. They are chosen on forecast error inside each window and never compared on profit.
