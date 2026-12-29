@@ -19,6 +19,15 @@ test_that("a range that reaches the holdout is refused", {
   expect_error(read_config(f), "holdout")
 })
 
+test_that("bootstrap settings that make no sense are refused", {
+  text <- readLines(repo_path("config.yml"))
+  with_line <- function(old, new) {
+    withr::local_tempfile(lines = sub(old, new, text), fileext = ".yml", .local_envir = parent.frame())
+  }
+  expect_error(read_config(with_line("block_days: 14", "block_days: 0")), "at least one day")
+  expect_error(read_config(with_line("level: 0.95", "level: 95")), "between 0 and 1")
+})
+
 test_that("the filter choices have to include no filter", {
   text <- readLines(repo_path("config.yml"))
   with_choices <- function(choices) {

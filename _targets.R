@@ -45,7 +45,8 @@ config_targets <- list(
   # split off so new cutoff choices do not measure volatility again
   tar_target(volatility_window, filter_cfg[c("lookback_days", "min_days")]),
   tar_target(execution_cfg, cfg$execution),
-  tar_target(baseline_cfg, cfg$baseline)
+  tar_target(baseline_cfg, cfg$baseline),
+  tar_target(bootstrap_cfg, cfg$bootstrap)
 )
 
 list(
@@ -125,7 +126,9 @@ list(
       execution_cfg$cost_per_mwh, baseline_cfg$random_seed
     )
   ),
-  tar_target(summary_table, summarise_strategies(daily)),
+  # resampled blocks of days shared by every strategy
+  tar_target(interval_table, bootstrap_intervals(daily, bootstrap_cfg)),
+  tar_target(summary_table, add_intervals(summarise_strategies(daily), interval_table)),
   tar_target(summary_file, write_table(summary_table, file.path(out_dir, "summary.csv")), format = "file"),
   tar_target(
     trials_file,

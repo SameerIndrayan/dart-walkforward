@@ -11,6 +11,9 @@ read_config <- function(path) {
   if (!1 %in% quantiles) stop("cutoff_quantiles must include 1 which means no filter")
   if (any(quantiles <= 0 | quantiles > 1) || anyDuplicated(quantiles)) stop("cutoff_quantiles must be different shares above 0 and up to 1")
   cfg$volatility_filter$cutoff_quantiles <- quantiles
+  boot <- cfg$bootstrap
+  if (boot$block_days < 1 || boot$resamples < 1) stop("bootstrap needs at least one day per block and one resample")
+  if (boot$level <= 0 || boot$level >= 1) stop("bootstrap level must be between 0 and 1")
   cfg$execution$cost_per_mwh <- cfg$execution$fee_per_mwh + cfg$execution$slippage_per_mwh
   cfg
 }

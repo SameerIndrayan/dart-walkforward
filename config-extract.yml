@@ -38,3 +38,8 @@ execution:
   slippage_per_mwh: 0.25 # assumption not a published number
 baseline:
   random_seed: 20240101
+bootstrap:
+  block_days: 3 # the sample only has 15 test days
+  resamples: 10000
+  level: 0.95 # share of resamples inside the interval
+  seed: 20240101
