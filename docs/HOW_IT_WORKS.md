@@ -66,7 +66,7 @@ above a fixed level, buy if below. It then mirrors every forecast saved after th
 position that used one would flip. None do. A second test mirrors the forecast that was in time, and every position
 flips. I also moved the deadline in the query a day later to check the test itself, and it failed as it should.
 
-The load forecast change signal below uses this joined forecast.
+The load forecast change and ridge signals below use this joined forecast.
 
 ## The signals
 
@@ -107,6 +107,8 @@ Three choices matter here:
 
 If either forecast is missing there is no trade.
 
+**Ridge regression** combines several inputs into one guess. It has its own section below.
+
 ## Reading the load signal's result
 
 The total is $392,697 with a Sharpe of 1.34, so the first thing to do is doubt it. I checked three things:
@@ -126,18 +128,19 @@ is run:
 
 - `R/signals.R` has the registry: a name, a function, its SQL file and the settings it needs.
 - `config.yml` has one fixed value for each setting. A list of values is refused, because trying several would be tuning.
+  The one exception is the list of lambdas for ridge, which is picked from inside each training window.
 
 The run stops if a signal is in the registry but not the config, or the other way round. So a signal cannot be left out
 of the results by accident, and the leakage tests pick up a new one without being edited.
 
 Every signal returns the same columns and goes through the same walk-forward code on the same test windows. The only
-things chosen from data are the trading threshold and the volatility cutoff, both described below. `trials.csv` keeps
-every signal, threshold and cutoff tried. A filtered row with quantile 1 is "no filter", so it repeats the unfiltered
+things chosen from data are the trading threshold, the volatility cutoff and, for ridge, lambda and the weights. All are
+described below. `trials.csv` keeps every signal, threshold and cutoff tried, and `fits.csv` keeps every lambda. A filtered row with quantile 1 is "no filter", so it repeats the unfiltered
 run and is not a new try.
 
 ## Walk-forward testing
 
-One setting is left to choose for each unfiltered signal: how large it has to be before it is worth trading. Choosing it on all the data and then
+One setting is left to choose for each unfiltered signal (ridge also has lambda, see the next section): how large it has to be before it is worth trading. Choosing it on all the data and then
 reporting results on the same data would be cheating, so the code moves through time:
 
 ```
@@ -149,7 +152,67 @@ In each training window it tries $0, $1, $2, $5 and "never trade", and keeps the
 next 30 days are traded with that choice. All the test windows joined together make the reported result.
 
 "Never trade" is on the list on purpose. If nothing worked in training, the honest choice is to stay out. That happened
-in 14 of the 43 windows for lagged DART, 27 for same hour last week and 14 for load forecast change.
+in 14 of the 43 windows for lagged DART, 27 for same hour last week, 14 for load forecast change and 18 for ridge.
+
+## Ridge regression
+
+**The idea.** Each other signal looks at one thing. Ridge gives a weight to each of ten inputs, adds them up and predicts
+the gap in dollars:
+
+| Inputs | What they are |
+|---|---|
+| `dart_latest`, `dart_last_week`, `dart_mean` | the gap in this hour two days ago, seven days ago, and averaged over 28 days |
+| `load_change`, `load_vs_usual` | percent change in the load forecast from last week, and from its 28 day average |
+| `hour_sin`, `hour_cos`, `half_day_sin`, `half_day_cos` | the hour as a position on a circle, so 11 p.m. is next to midnight |
+| `weekend` | 1 on Saturday and Sunday |
+
+All zones share the same weights. If any input is missing there is no trade.
+
+**Why shrink.** Ordinary regression picks the weights that fit the past best, and with noisy prices that means fitting
+the noise. Ridge adds a penalty on large weights. Its strength is called lambda. This is the example in
+`tests/testthat/test-ridge.R`:
+
+- the input is 10, 10, 30, 30 and the gap is 1, 1, 5, 5
+- the input has mean 20 and spread 10, so scaled it is -1, -1, 1, 1
+- the gap has mean 3 and spread 2, so scaled it is also -1, -1, 1, 1
+- they match perfectly, so ordinary regression gives weight 1. Ridge gives 1 / (1 + lambda)
+- with lambda 1 the weight is 0.5, and the guess for an input of 30 is 3 + 2 * 0.5 * 1 = 4, not 5
+- with lambda 3 the weight is 0.25 and the guess is 3.5
+
+With a huge lambda every weight is near zero and the guess is just the average gap.
+
+**Choosing lambda.** The 180 training days are split:
+
+```
+fit 118 days | skip 2 | validate 60 | skip 2 | test 30 days
+```
+
+The weights are fitted on the first part for lambda 0.01, 0.1, 1, 10 and 100. The lambda with the smallest error on the 60
+validation days wins, and a tie goes to the larger one. The trading threshold and volatility cutoff are also picked on those
+60 days. The model has already seen the answers for the 118 fit days, so its profit there would look too good.
+
+**Scaling without a leak.** A percent and a dollar have different sizes, so each input has its mean subtracted and is
+divided by its spread. Those two numbers come from the 118 fit days and are reused on later days. Using all the
+data would tell the model how wild the future gets. A test makes every test-day input 50 times larger and checks that no
+weight, lambda or validation forecast changes.
+
+**The seed.** Nothing in this fit is random, because lambda is judged on fixed days and not on shuffled groups. The
+seed is still set before each fit so that it stays repeatable if that changes.
+
+**Checking that it can work.** One test builds a made-up gap from two inputs with weights 6 and -4 plus noise. Ridge finds
+both to within 0.5 and trades better than either input alone. Another test uses pure noise and checks that ridge shrinks
+to the average.
+
+**What happened.** Ridge made $235,527 with a Sharpe of 0.71. That beats the 28 day average, which lost $44,045, but not
+the load signal alone at $392,697.
+
+- 23 and 24 December 2022 made $206,035 of it. Without its best 10 days it loses money.
+- In 21 of 43 windows it chose lambda 100, so it found little worth using.
+- The load inputs did most of the work. The past gaps had weights that changed sign about half the time.
+
+I also rebuilt the ten inputs in plain R from the checked prices and joined forecasts, and solved the ridge formula directly
+without glmnet. It chose the same
+lambda in every window and gave the same total profit.
 
 ## The volatility filter
 
@@ -185,14 +248,14 @@ carried over and not the percentage: ranking the test days would need test days 
 
 A test changes every price, signal and volatility after the training days and checks that the cutoff stays the same.
 
-**What happened.** The filter halved the lagged DART loss, from $44,045 to $20,745, and made the other two signals worse.
+**What happened.** The filter halved the lagged DART loss, from $44,045 to $20,745, and made the other three signals worse.
 
 - In the window that starts on 24 December 2022 the chosen cutoff was $57.00. The storm days pushed most zones and hours
   above it, but only from 26 December, when prices from the 24th could be used. On 26 December the filtered signal lost $3,684
   and the unfiltered one $17,555.
 - On 24 December the filter made things worse, a loss of $9,243 against $2,702, because it removed some trades that won.
 - Outside December 2022 the filter cost lagged DART $23,267.
-- The load signal makes its money on wild days, so avoiding them removed $47,365 of profit.
+- The load signal makes its money on wild days, so avoiding them removed $47,365 of profit. For ridge it removed $188,086.
 
 ## Clock changes
 
@@ -224,7 +287,7 @@ them are looked at again, which takes no real time, but only the edited one gets
 sections see the same input as before and are skipped.
 
 Each signal is its own branch, so changing the settings of one does not rebuild or retest the others. A new forecast file
-only reruns the signal that uses forecasts.
+only reruns the two signals that use forecasts.
 
 The cost still reruns the backtest, not just the final table. The trading threshold is picked on training profit after
 costs, so a new cost can pick a different threshold.

@@ -6,7 +6,7 @@ All data comes from NYISO's public file server. There is no key or sign-in. File
 |---|---|---|
 | Day-ahead zonal prices | price you sell or buy at | https://mis.nyiso.com/public/csv/damlbmp/20240101damlbmp_zone_csv.zip |
 | Time-weighted hourly real-time zonal prices | price you settle at | https://mis.nyiso.com/public/csv/rtlbmp/20240101rtlbmp_zone_csv.zip |
-| ISO load forecast | newest one in time is joined to each bid and used by the load forecast signal | https://mis.nyiso.com/public/csv/isolf/20240101isolf_csv.zip |
+| ISO load forecast | newest one in time is joined to each bid and used by the load forecast signal and ridge | https://mis.nyiso.com/public/csv/isolf/20240101isolf_csv.zip |
 
 `Rscript scripts/fetch_data.R` downloads January 2021 to December 2024 into `data/raw/` (144 files). That folder is not
 committed. `data/checksums.csv` has the size and SHA-256 of every file I used, so you can tell if NYISO has changed one.
