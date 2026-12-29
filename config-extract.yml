@@ -8,9 +8,12 @@ data:
   zones: [N.Y.C., WEST]
 timing:
   bid_deadline_hour: 5 # local hour on the day before delivery
-signal:
-  lookback_days: 7 # short windows since the sample is one month
-  min_days: 3
+signals: # one fixed value per setting and nothing here is tuned
+  lagged_dart:
+    lookback_days: 7 # short windows since the sample is one month
+    min_days: 3
+  same_hour_last_week:
+    days_back: 7
 walkforward:
   train_days: 14
   test_days: 5

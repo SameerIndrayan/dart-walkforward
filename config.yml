@@ -6,9 +6,12 @@ data:
   zones: [CAPITL, CENTRL, DUNWOD, GENESE, HUD VL, LONGIL, MHK VL, MILLWD, N.Y.C., NORTH, WEST]
 timing:
   bid_deadline_hour: 5 # local hour on the day before delivery
-signal:
-  lookback_days: 28
-  min_days: 14
+signals: # one fixed value per setting and nothing here is tuned
+  lagged_dart:
+    lookback_days: 28
+    min_days: 14
+  same_hour_last_week:
+    days_back: 7
 walkforward:
   train_days: 180
   test_days: 30

@@ -4,6 +4,8 @@ test_that("both shipped configs load and add up the cost", {
     # 0.1333 fee plus 0.25 slippage
     expect_equal(cfg$execution$cost_per_mwh, 0.3833)
     expect_true(is.infinite(max(cfg$walkforward$thresholds)))
+    # every registered signal is declared with its settings
+    expect_equal(names(declared_signals(cfg$signals)), names(signal_registry()))
   }
 })
 

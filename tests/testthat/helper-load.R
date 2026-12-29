@@ -12,7 +12,12 @@ flat_prices <- function(first, days, zones = "WEST", dam = 30, rt = 30) {
 }
 
 signals_for <- function(prices, lookback = 3, min_days = 2) {
-  build_signal_table(prices, lookback, min_days, 5, repo_path("sql", "lagged_dart.sql"))
+  settings <- list(lookback_days = lookback, min_days = min_days)
+  build_signal_table(prices, settings, 5, repo_path("sql", "lagged_dart.sql"))
+}
+
+last_week_for <- function(prices, days_back = 7) {
+  build_signal_table(prices, list(days_back = days_back), 5, repo_path("sql", "same_hour_last_week.sql"))
 }
 
 bid_forecasts_for <- function(bids, forecasts) {
