@@ -1,4 +1,3 @@
-sample_prices <- function() read_extract(repo_path("data", "extract", "prices_2024-03-01_2024-03-31.csv"))
 # the settings the sample run uses
 sample_specs <- function() declared_signals(read_config(repo_path("config-extract.yml"))$signals)
 
@@ -11,18 +10,10 @@ signal_on <- function(spec, prices, forecasts, day, sql_path = repo_path(spec$sq
   build_signal(spec, rows, 5, sql_path)[delivery_date == day]
 }
 
-# wreck everything from the day before delivery onward since none of it is out at 5 am
-wreck_late_prices <- function(prices, day) {
-  copy(prices)[delivery_date >= day - 1L, `:=`(dam = dam + 500, rt = rt - 900)]
-}
-
 # push every forecast saved after the deadline far up in one zone and far down in the other
 wreck_late_forecasts <- function(forecasts, day) {
   copy(forecasts)[saved_at > bid_deadline(day), load_mw := load_mw * fifelse(zone == "WEST", 3, 0.2)]
 }
-
-# march 12 has the 23 hour day in its history and the 17th has it exactly a week back
-leakage_days <- as.Date(c("2024-03-12", "2024-03-17", "2024-03-20", "2024-03-31"))
 
 # new signals are picked up from the registry without touching these two tests
 for (spec in sample_specs()) {

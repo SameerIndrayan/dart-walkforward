@@ -19,6 +19,10 @@ walkforward:
   test_days: 30
   embargo_days: 2
   thresholds: [0, 1, 2, 5, .inf] # dead bands in dollars per mwh or percent for forecast_change and inf means never trade
+volatility_filter:
+  lookback_days: 28 # same window as lagged_dart and not tuned
+  min_days: 14
+  cutoff_quantiles: [0.5, 0.75, 0.9, 1] # share of training hours kept and 1 means no filter
 execution:
   position_mw: 1
   fee_per_mwh: 0.1333 # nyiso 2024 rate schedule 1 for virtual trades

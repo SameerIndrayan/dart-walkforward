@@ -131,11 +131,13 @@ The run stops if a signal is in the registry but not the config, or the other wa
 of the results by accident, and the leakage tests pick up a new one without being edited.
 
 Every signal returns the same columns and goes through the same walk-forward code on the same test windows. The only
-thing chosen from data is the trading threshold, described next. `trials.csv` keeps every signal and threshold tried.
+things chosen from data are the trading threshold and the volatility cutoff, both described below. `trials.csv` keeps
+every signal, threshold and cutoff tried. A filtered row with quantile 1 is "no filter", so it repeats the unfiltered
+run and is not a new try.
 
 ## Walk-forward testing
 
-One setting is left to choose for each signal: how large it has to be before it is worth trading. Choosing it on all the data and then
+One setting is left to choose for each unfiltered signal: how large it has to be before it is worth trading. Choosing it on all the data and then
 reporting results on the same data would be cheating, so the code moves through time:
 
 ```
@@ -148,6 +150,49 @@ next 30 days are traded with that choice. All the test windows joined together m
 
 "Never trade" is on the list on purpose. If nothing worked in training, the honest choice is to stay out. That happened
 in 14 of the 43 windows for lagged DART, 27 for same hour last week and 14 for load forecast change.
+
+## The volatility filter
+
+**Where the idea came from.** I saw that lagged DART lost $93,879 in December 2022 and then thought of this filter. That
+matters. A rule invented after seeing a loss will usually look good on that loss. So the December 2022 improvement below
+does not show that the filter works.
+
+**What it measures.** For each zone and hour, take the DART values of the last 28 published days and compute their standard
+deviation. That is the typical distance from the average, in dollars. With known gaps of 2, 4 and 9:
+
+- the average is 5, so the distances are -3, -1 and 4
+- squared they are 9, 1 and 16, which add to 26
+- divide by one less than the number of days, 26 / 2 = 13, and the square root is $3.61
+
+The window ends on D-2, like lagged DART, and the same leakage test checks it. With fewer than 14 known days
+there is no value.
+
+**Choosing the cutoff.** This uses the same training days as the threshold. The threshold is picked first and does not
+change. Then four choices are tried: a cutoff that keeps the calmest 50%, 75% or 90% of the training hours, or no filter.
+The best training Sharpe wins, and a tie means no filter. This is the small example in
+`tests/testthat/test-volatility.R`, with one trade a day:
+
+| Training day | Volatility | Profit | Cutoff 2 (50%) | Cutoff 3 (75%) | No filter |
+|---|---|---|---|---|---|
+| 1 | 1 | 1 | 1 | 1 | 1 |
+| 2 | 2 | 2 | 2 | 2 | 2 |
+| 3 | 3 | 1 | 0 | 1 | 1 |
+| 4 | 10 | -21 | 0 | 0 | -21 |
+| Average / standard deviation | | | 0.78 | 1.22 | -0.38 |
+
+So the cutoff is $3. The test days have volatility 3, 3.01 and unknown. Only the first one trades. The dollar cutoff is
+carried over and not the percentage: ranking the test days would need test days that have not happened yet.
+
+A test changes every price, signal and volatility after the training days and checks that the cutoff stays the same.
+
+**What happened.** The filter halved the lagged DART loss, from $44,045 to $20,745, and made the other two signals worse.
+
+- In the window that starts on 24 December 2022 the chosen cutoff was $57.00. The storm days pushed most zones and hours
+  above it, but only from 26 December, when prices from the 24th could be used. On 26 December the filtered signal lost $3,684
+  and the unfiltered one $17,555.
+- On 24 December the filter made things worse, a loss of $9,243 against $2,702, because it removed some trades that won.
+- Outside December 2022 the filter cost lagged DART $23,267.
+- The load signal makes its money on wild days, so avoiding them removed $47,365 of profit.
 
 ## Clock changes
 

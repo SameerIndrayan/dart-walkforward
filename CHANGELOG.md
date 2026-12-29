@@ -4,6 +4,9 @@
 
 ### Added
 
+- Each signal is also tested with a volatility filter that stands aside when recent price gaps swung more than a cutoff
+  picked on training days. It halves the lagged DART loss to $20,745 but lowers the other two signals. The idea came after
+  seeing the December 2022 loss. `summary.csv` has a row for each filtered signal, and `trials.csv` lists the cutoffs. ([#27])
 - Third signal: the percent change in the load forecast from the same hour a week earlier. It makes $2.47 per MWh out of
   sample after costs, but nearly all of that comes from 2022 and it loses money in 2023 and 2024. ([#26])
 - Second signal: the price gap in the same hour a week earlier. It loses $1.01 per MWh out of sample after costs, against

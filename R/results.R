@@ -26,12 +26,21 @@ summarise_strategies <- function(daily) {
 
 strategy_labels <- function() {
   signals <- vapply(signal_registry(), `[[`, character(1), "label")
-  c(signals, always_sell = "Always sell day-ahead", random = "Random direction")
+  filtered <- stats::setNames(paste0(signals, ", filtered"), filtered_name(names(signals)))
+  c(signals, filtered, always_sell = "Always sell day-ahead", random = "Random direction")
 }
 
 plot_equity <- function(daily, path) {
   curve <- data.table::copy(daily)[, equity := cumsum(pnl), by = strategy]
   labels <- strategy_labels()
+  labels <- labels[!names(labels) %in% filtered_name(names(labels))]
+  panels <- c("No filter", "With volatility filter")
+  curve[, panel := panels[1 + endsWith(strategy, filtered_name(""))]]
+  # the filtered line takes the colour of its signal
+  curve[, strategy := sub(paste0(filtered_name(""), "$"), "", strategy)]
+  # baselines go in both panels to compare against
+  baselines <- curve[strategy %in% c("always_sell", "random")][, panel := panels[2]]
+  curve <- rbind(curve, baselines)
   # baselines keep their colours when a signal is added
   signal_colours <- c("#0072B2", "#009E73", "#CC79A7", "#E69F00", "#56B4E9")
   colours <- c(signal_colours[seq_len(length(labels) - 2)], "#D55E00", "grey45")
@@ -39,6 +48,7 @@ plot_equity <- function(daily, path) {
   figure <- ggplot2::ggplot(curve, ggplot2::aes(delivery_date, equity, colour = strategy)) +
     ggplot2::geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey60") +
     ggplot2::geom_line(linewidth = 0.6) +
+    ggplot2::facet_wrap(~panel) +
     ggplot2::scale_colour_manual(values = stats::setNames(colours, labels)) +
     ggplot2::scale_y_continuous(labels = function(x) format(x, big.mark = ",", scientific = FALSE)) +
     ggplot2::labs(

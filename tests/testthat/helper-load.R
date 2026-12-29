@@ -44,3 +44,17 @@ forecast_table <- function(first, versions, zones = "WEST", load = 1000) {
     data.table(first_day = day, saved_at = saved, out, load_mw = load)
   }))
 }
+
+sample_prices <- function() read_extract(repo_path("data", "extract", "prices_2024-03-01_2024-03-31.csv"))
+
+# wreck everything from the day before delivery onward since none of it is out at 5 am
+wreck_late_prices <- function(prices, day) {
+  copy(prices)[delivery_date >= day - 1L, `:=`(dam = dam + 500, rt = rt - 900)]
+}
+
+# march 12 has the 23 hour day in its history and the 17th has it exactly a week back
+leakage_days <- as.Date(c("2024-03-12", "2024-03-17", "2024-03-20", "2024-03-31"))
+
+volatility_for <- function(prices, lookback = 3, min_days = 2, sql_path = repo_path("sql", "volatility.sql")) {
+  build_volatility(prices, list(lookback_days = lookback, min_days = min_days), 5, sql_path)
+}

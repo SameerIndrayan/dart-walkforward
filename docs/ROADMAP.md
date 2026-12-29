@@ -16,10 +16,11 @@
 - signals are declared in a registry and share one walk-forward and one leakage test
 - second signal: same hour last week
 - third signal: load forecast change from a week before
+- volatility filter on every signal, with its cutoff picked on training days
 
 ## Next, in this order
 
-1. Add the other signals: a volatility filter and ridge regression.
+1. Add the last planned signal, ridge regression.
 2. Log every configuration tried, then measure overfitting: deflated Sharpe, probability of backtest overfitting, and
    block-bootstrap intervals.
 3. Cost sweep, break-even cost, exposure by zone and hour, and results without the best and worst days.

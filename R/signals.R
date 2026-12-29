@@ -75,4 +75,7 @@ backtest_signal <- function(table, folds, thresholds, position_mw, cost_per_mwh)
   out
 }
 
-stack_runs <- function(runs, part) data.table::rbindlist(lapply(unname(runs), `[[`, part))
+stack_runs <- function(runs, part) {
+  # fill since only the filtered runs have a cutoff
+  data.table::rbindlist(lapply(unname(runs), `[[`, part), fill = TRUE)
+}

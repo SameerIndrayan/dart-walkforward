@@ -32,9 +32,13 @@ enough to make money after costs. Two things make it easy to fool yourself:
    place and not the other.
 4. Test each signal the same way. Every 30 days, look at the previous 180 days and choose how big the signal has to be before trading. The choices are
    $0, $1, $2, $5, or never trade. For the load signal the same numbers are percentages. Two days are skipped between the training and test windows.
-5. Trade 1 MW per zone and hour. Sell day-ahead if the signal is positive, buy if negative. Charge $0.3833 per MWh: the
+5. Test each signal a second time with a volatility filter. It stands aside when the gap for that zone and hour has swung
+   too much over the last 28 published days. "Too much" is a dollar cutoff worked out on the training days only: the
+   choices keep the calmest 50%, 75% or 90% of training hours, or use no filter. I had this idea after seeing the December 2022
+   loss, so it is not a fair test on 2022.
+6. Trade 1 MW per zone and hour. Sell day-ahead if the signal is positive, buy if negative. Charge $0.3833 per MWh: the
    $0.1333 NYISO fee for 2024 plus $0.25 of slippage, which is my assumption.
-6. Compare with two baselines on the same days: always sell day-ahead, and a random direction.
+7. Compare with two baselines on the same days: always sell day-ahead, and a random direction.
 
 2025 is kept as a holdout. The code refuses to load it for now.
 
@@ -57,7 +61,11 @@ flowchart LR
   R[signal registry] --> E
   N -->|load signal only| E
   E --> F[walk-forward folds]
+  D -->|DuckDB SQL| V[recent volatility]
   F --> G[execution and costs]
+  F -->|chosen thresholds| W[volatility filter, cutoff from training days]
+  V --> W
+  W --> G
   G --> H[risk summary]
   H --> I[summary.csv, trials.csv, equity.png]
 ```
@@ -75,11 +83,12 @@ Each section of `config.yml` is tracked separately, so an edit reruns only the s
 | one signal under `signals` | that signal and its backtest, then results |
 | `timing` | every signal and backtest, results, and the forecast join |
 | `walkforward` | folds, backtest and results |
-| `execution` (size and costs) | backtest and results |
+| `volatility_filter` | the filtered backtests and results, and volatility if its window changed |
+| `execution` (size and costs) | backtests and results |
 | `baseline` | results only |
 
-On the full study, changing the slippage reads no prices again and takes 8 seconds with all three signals (one run on my
-laptop).
+On the full study, changing the slippage reads no prices again and takes 18 seconds for all three signals with and without
+the filter (one run on my laptop).
 
 ## Results
 
@@ -91,10 +100,13 @@ Out of sample, 2 July 2021 to 31 December 2024 (1,279 days, 43 test windows), af
 | Lagged DART signal | 116,431 | -$44,045 | -$0.38 | -0.45 | $112,503 | $3,263 | -$17,555 | 45.4% |
 | Same hour last week | 71,604 | -$72,124 | -$1.01 | -0.97 | $100,378 | $3,044 | -$19,120 | 51.7% |
 | Load forecast change | 159,235 | $392,697 | $2.47 | 1.34 | $36,820 | $4,053 | -$11,384 | 50.9% |
+| Lagged DART, filtered | 86,823 | -$20,745 | -$0.24 | -0.32 | $54,660 | $2,220 | -$15,137 | 53.6% |
+| Same hour last week, filtered | 65,286 | -$75,405 | -$1.15 | -1.09 | $99,195 | $2,709 | -$19,120 | 51.0% |
+| Load forecast change, filtered | 144,322 | $345,333 | $2.39 | 1.23 | $36,820 | $3,380 | -$11,384 | 49.8% |
 | Always sell day-ahead | 337,667 | -$172,492 | -$0.51 | -0.46 | $350,350 | $12,469 | -$148,163 | 55.2% |
 | Random direction | 337,667 | -$108,225 | -$0.32 | -2.37 | $110,004 | $1,365 | -$3,510 | 29.9% |
 
-![Cumulative net profit and loss of the three signals and both baselines](docs/img/equity.png)
+![Cumulative net profit and loss of the three signals without and with the volatility filter, next to both baselines](docs/img/equity.png)
 
 **The load forecast signal made money, but nearly all of it in 2022.** The total looks good and I would not trust it yet:
 
@@ -132,6 +144,22 @@ it out. Same hour last week lost $0.62 per MWh even before costs.
 - Always selling day-ahead won on 55% of days and still lost the most. A few price spikes cost more than all the small
   wins.
 
+**The volatility filter helped one signal and hurt two.** It was built because of the December 2022 loss, so its effect
+on that month is not evidence that it works.
+
+| Signal | Windows with a cutoff | MWh removed | Net P&L of the removed trades |
+|---|---|---|---|
+| Lagged DART | 23 of 43 | 29,608 | -$23,300 |
+| Same hour last week | 5 of 43 | 6,318 | $3,281 |
+| Load forecast change | 7 of 43 | 14,913 | $47,365 |
+
+- For lagged DART it cut the December 2022 loss from $93,879 to $47,311. In all the other months together the filter cost
+  $23,267, and the signal still loses money.
+- It reacts late. The storm hit on 23 December, and its prices were first usable for bids on 25 December. That
+  day and the two before it still lost $35,455 with the filter on.
+- For the load signal it mostly removed winning trades. That signal earns its money when prices are wild.
+- The filter raised the average training Sharpe of lagged DART from 1.04 to 1.58. Out of sample it is -0.32.
+
 ## How to run
 
 You need R 4.5. The first command installs the locked package versions.
@@ -157,11 +185,13 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
 
 ## Limitations
 
-- Three signals so far. The others planned are in [docs/ROADMAP.md](docs/ROADMAP.md).
+- Three signals and one filter so far. What is planned next is in [docs/ROADMAP.md](docs/ROADMAP.md).
 - Same hour last week and load forecast change were added after I had seen earlier results on these years, including the
   loss in December 2022. Their 7 days, and the buy-when-load-rises direction, were fixed before they were run and nothing
-  was changed after. Every signal and threshold tried is in `trials.csv`, but the results are not
+  was changed after. Every signal, threshold and cutoff tried is in `trials.csv`, but the results are not
   adjusted for the number of tries yet.
+- The volatility filter was thought of after seeing December 2022. Its window and list of cutoffs were fixed before it was
+  run, and each cutoff comes from training days, but the idea itself comes from the test period. Only new data can test it fairly.
 - The load signal compares two forecasts. It does not measure how wrong a forecast turned out to be, and other traders
   can see the same public file.
 - No confidence intervals yet, so I cannot say how much of the gap between strategies is luck.

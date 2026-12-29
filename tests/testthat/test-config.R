@@ -4,6 +4,9 @@ test_that("both shipped configs load and add up the cost", {
     # 0.1333 fee plus 0.25 slippage
     expect_equal(cfg$execution$cost_per_mwh, 0.3833)
     expect_true(is.infinite(max(cfg$walkforward$thresholds)))
+    # the filter measures the same days as the lagged dart signal
+    window <- c("lookback_days", "min_days")
+    expect_equal(cfg$volatility_filter[window], cfg$signals$lagged_dart[window])
     # every registered signal is declared with its settings
     expect_equal(names(declared_signals(cfg$signals)), names(signal_registry()))
   }
@@ -14,4 +17,15 @@ test_that("a range that reaches the holdout is refused", {
   text <- sub("last_month: 2024-12-01", "last_month: 2025-01-01", text)
   f <- withr::local_tempfile(lines = text, fileext = ".yml")
   expect_error(read_config(f), "holdout")
+})
+
+test_that("the filter choices have to include no filter", {
+  text <- readLines(repo_path("config.yml"))
+  with_choices <- function(choices) {
+    withr::local_tempfile(lines = sub("[0.5, 0.75, 0.9, 1]", choices, text, fixed = TRUE), fileext = ".yml", .local_envir = parent.frame())
+  }
+  expect_equal(read_config(with_choices("[0.5, 1]"))$volatility_filter$cutoff_quantiles, c(0.5, 1))
+  expect_error(read_config(with_choices("[0.5, 0.9]")), "must include 1")
+  expect_error(read_config(with_choices("[0, 1]")), "above 0")
+  expect_error(read_config(with_choices("[0.5, 0.5, 1]")), "different")
 })
