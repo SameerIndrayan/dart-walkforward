@@ -1,0 +1,65 @@
+# How it works
+
+## The trade
+
+Say the day-ahead price for a zone at 5 p.m. is $40 and the real-time price turns out to be $30.
+
+- Selling 1 MW day-ahead means you collect $40 and buy it back at $30. You make $10.
+- Buying 1 MW day-ahead means you pay $40 and get $30 back. You lose $10.
+
+So profit is `position * (day-ahead - real-time)`, with +1 for selling and -1 for buying. Cost comes off either way. With
+a $0.50 cost the seller keeps $9.50. This is the example in `tests/testthat/test-execution.R`.
+
+## What you are allowed to know
+
+Bids for Wednesday are due at 5 a.m. on Tuesday. At that moment Tuesday has barely started, so its real-time prices do
+not exist yet. The last full day you know is Monday.
+
+Every price row gets an `available_at` time, and every delivery day gets a `bid_deadline`. The SQL join only accepts
+history where `available_at <= bid_deadline`.
+
+Two tests check this. One changes every price from the day before delivery onward and expects the position to stay the
+same. The other changes a price that was known in time and expects the signal to move. The second one matters because a
+signal that ignored all its inputs would pass the first.
+
+## The signal
+
+For one zone and hour, average the last 28 known DART values. If 5 p.m. in WEST has been $3 cheaper in real time, the
+signal is +3 and the trade is to sell day-ahead.
+
+## Walk-forward testing
+
+The signal needs one setting: how large it has to be before it is worth trading. Choosing it on all the data and then
+reporting results on the same data would be cheating, so the code moves through time:
+
+```
+train 180 days | skip 2 | test 30 days
+               train 180 days | skip 2 | test 30 days
+```
+
+In each training window it tries $0, $1, $2, $5 and "never trade", and keeps the one with the best Sharpe ratio. The
+next 30 days are traded with that choice. All the test windows joined together make the reported result.
+
+"Never trade" is on the list on purpose. If nothing worked in training, the honest choice is to stay out. That happened
+in 14 of the 43 windows.
+
+## Clock changes
+
+One day in March has 23 hours and one in November has 25, with 1 a.m. twice. The code builds the list of hours that
+really happened from elapsed time, then numbers the two 1 a.m. rows. When averaging history, the two are combined first
+so that day still counts once.
+
+## Risk numbers
+
+- **Sharpe ratio**: average daily profit divided by its standard deviation, times the square root of 365, since power
+  trades every day of the year.
+- **Max drawdown**: the biggest fall from a high point in total profit. It starts from zero, so losing from day one
+  counts.
+- **95% shortfall**: the average loss on the worst 5% of days.
+- **Hit rate**: the share of traded days that made money. It says nothing about the size of wins and losses.
+
+## A bug worth knowing about
+
+Two identical runs once gave slightly different profit. DuckDB adds numbers on several threads, and adding decimals like
+0.1 in a different order changes the last digit. That was enough to push a signal sitting exactly on a $1 threshold to
+the other side. The query now adds exact decimals, and a test shuffles the rows and expects the same signal bit for bit.

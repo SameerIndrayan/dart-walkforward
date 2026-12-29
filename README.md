@@ -1,0 +1,108 @@
+# dart-walkforward
+
+A walk-forward backtest of a trading signal on the New York power market, written in R. It uses real NYISO prices,
+charges costs on every trade, and only lets each decision see prices that were already published.
+
+## Problem
+
+In New York's wholesale market the same megawatt-hour has two prices: one set the day before (day-ahead) and one set
+on the day (real-time). A virtual trader bets on the gap, called DART (day-ahead minus real-time), and never delivers
+any power. Bids are due by 5 a.m. on the day before delivery.
+
+The question here is whether the recent average gap for a zone and hour predicts tomorrow's gap well enough to make
+money after costs. Two things make it easy to fool yourself:
+
+- using a price or forecast that was not out yet at 5 a.m.
+- picking settings on the same days you report
+
+## Approach
+
+1. Load four years (2021 to 2024) of hourly day-ahead and real-time prices for 11 load zones.
+2. Stop the run if any zone-hour is missing or repeated. Days with 23 or 25 hours are handled.
+3. For each zone and hour, average DART over the last 28 days that were fully published before the bid deadline.
+   For delivery on day D that window ends on D-2.
+4. Every 30 days, look at the previous 180 days and choose how big the signal has to be before trading. The choices are
+   $0, $1, $2, $5, or never trade. Two days are skipped between the training and test windows.
+5. Trade 1 MW per zone and hour. Sell day-ahead if the signal is positive, buy if negative. Charge $0.3833 per MWh: the
+   $0.1333 NYISO fee for 2024 plus $0.25 of slippage, which is my assumption.
+6. Compare with two baselines on the same days: always sell day-ahead, and a random direction.
+
+2025 is kept as a holdout. The code refuses to load it for now.
+
+[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) walks through each step with small numbers.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[NYISO monthly zips] --> B[ingest]
+  X[committed sample] --> D
+  B --> C[prices parser]
+  C --> D[quality check]
+  D -->|DuckDB SQL| E[point-in-time signal]
+  E --> F[walk-forward folds]
+  F --> G[execution and costs]
+  G --> H[risk summary]
+  H --> I[summary.csv, trials.csv, equity.png]
+```
+
+`targets` runs these steps and skips the ones whose inputs did not change. Each box is one file in `R/`. The
+point-in-time join is in `sql/lagged_dart.sql`.
+
+## Results
+
+Out of sample, 2 July 2021 to 31 December 2024 (1,279 days, 43 test windows), after costs. Produced by
+`Rscript -e 'targets::tar_make()'`, which writes `output/raw/summary.csv`.
+
+| Strategy | MWh traded | Net P&L | Net per MWh | Sharpe | Max drawdown | 95% daily shortfall | Worst day | Hit rate |
+|---|---|---|---|---|---|---|---|---|
+| Lagged DART signal | 116,431 | -$44,045 | -$0.38 | -0.45 | $112,503 | $3,263 | -$17,555 | 45.4% |
+| Always sell day-ahead | 337,667 | -$172,492 | -$0.51 | -0.46 | $350,350 | $12,469 | -$148,163 | 55.2% |
+| Random direction | 337,667 | -$108,225 | -$0.32 | -2.37 | $110,004 | $1,365 | -$3,510 | 29.9% |
+
+![Cumulative net profit and loss of the signal and both baselines](docs/img/equity.png)
+
+**The signal does not make money.** Before costs it earned about half a cent per MWh, so almost any fee wipes it out.
+
+- The settings chosen in training had an average Sharpe of 1.04 on the training days. Out of sample the result was
+  -0.45. The first number is what I would have reported without walk-forward testing.
+- Most of the damage came in one month. The signal lost $93,879 in December 2022, when a winter storm pushed New York
+  City real-time prices above $3,000. The other months together made money, but you cannot drop the bad month after
+  seeing it.
+- Always selling day-ahead won on 55% of days and still lost the most. A few price spikes cost more than all the small
+  wins.
+
+## How to run
+
+You need R 4.5. The first command installs the locked package versions.
+
+```sh
+Rscript -e 'renv::restore()'
+Rscript tests/testthat.R
+```
+
+Run offline on the small committed sample (two zones, March 2024):
+
+```sh
+DART_CONFIG=config-extract.yml Rscript -e 'targets::tar_make()'
+```
+
+Run the full study. This downloads 96 monthly price files from NYISO the first time:
+
+```sh
+Rscript -e 'targets::tar_make()'
+```
+
+The sample is only there to show that the code runs. Its 15 test days say nothing about the signal.
+
+## Limitations
+
+- One signal so far. The others planned are in [docs/ROADMAP.md](docs/ROADMAP.md).
+- No confidence intervals yet, so I cannot say how much of the gap between strategies is luck.
+- The $0.25 slippage is a guess. The 2024 fee is used for every year, and other settlement charges and collateral are
+  left out.
+- Every bid is assumed to clear and to have no effect on the price.
+- The 11 zones move together, so this is much less than 11 independent bets.
+- Prices are the ones NYISO posts today. If an old price was corrected later, the backtest sees the corrected one.
+
+Data source and terms are in [docs/DATA.md](docs/DATA.md).

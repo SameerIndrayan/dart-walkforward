@@ -55,3 +55,9 @@ simulation-engine; UI: static-published-report; stack: R, targets (pipeline orch
 ## Demo
 A one-page tear sheet built from real NYISO data. It shows cumulative net profit for each signal and baseline, with training, test and holdout periods shaded. Beside it are a drawdown chart, a zone-by-hour heatmap of the spread, and a curve of Sharpe ratio against assumed cost. A table lists every configuration tried with its in-sample and out-of-sample results and its deflated Sharpe ratio. A final panel shows the forward ledger since the first real run, however short it is.
 
+## Changes made while building
+- Raw NYISO files are still not committed, but a small cut of real prices (two zones, 35 days) is, so tests and CI run offline. DATA.md states the terms.
+- The load-forecast file named for day D is saved about 2.5 hours after the 5 a.m. bid deadline for D, so the point-in-time step has to choose a forecast by save time and not by file name.
+- Staying flat is one of the walk-forward choices, so a signal with no training edge is not forced to trade.
+- Signals are averaged as exact decimals in DuckDB. Floating point sums across threads made results change between runs.
+- The foundation uses 2021 to 2024 for research and keeps 2025 as the single holdout.
