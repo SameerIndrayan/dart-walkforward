@@ -315,6 +315,58 @@ hashes, so tries should be counted for one set of dates at a time.
 The log is committed to git, because `output/` can be deleted and the count must survive that. A test lists the setups
 `config.yml` asks for and fails if one is missing from the log. The small sample writes to `output/extract/` instead.
 
+## How sure are the numbers
+
+The load signal has a Sharpe of 1.34 over 1,279 days. With other days it would have been different, but how different? There
+is only one history, so the bootstrap builds other possible ones out of it. It draws days at random, some twice and some
+not at all, until there are 1,279 again, and works out the Sharpe. After 10,000 rounds it cuts off the lowest 2.5% and the
+highest 2.5%. What is left is the 95% interval.
+
+**A case small enough to list.** Two days, with profits of $1 and $3 on 1 MWh each:
+
+| Draw | Net per MWh |
+|---|---|
+| 1, 1 | $1 |
+| 1, 3 | $2 |
+| 3, 1 | $2 |
+| 3, 3 | $3 |
+
+Each draw is equally likely. The 95% interval is $1 to $3. A 40% interval is only $2, because half of the draws give $2.
+Both are in `tests/testthat/test-bootstrap.R`.
+
+**Why blocks.** Drawing single days acts as if each day has nothing to do with the one before. Storms last several days, and
+neighbouring days can share a threshold. So whole blocks of 14 days are drawn, which keeps a storm in one piece and
+covers two full weeks. A block that runs past the last day carries on from the first. With five days and blocks of
+three that start on days 4 and 2:
+
+```
+4 5 1 | 2 3 4   the last 4 is cut off, which leaves 4 5 1 2 3
+```
+
+A test shows why it matters. The profit is ten days of +1, then ten days of -1, over and over. Blocks of ten give an interval
+about 1.8 times as wide as single days, because there are really 20 runs and not 200 separate bets.
+
+**A case where nothing can move.** If the block is as long as the study, every draw is the same days started from another
+place. So both ends must equal the plain number. With profits of 4, 0 and 2 the mean is 2 and the standard deviation is
+2, so both ends of the Sharpe interval are 1 times the square root of 365. This checks the days, both formulas and the
+differences in one go.
+
+**Comparing with a baseline.** The signal and the baseline are scored on the same drawn days, and the difference is taken inside
+each round. Say the random baseline always makes $1 less than the signal on the same day. Then the difference is $1 in
+every round and there is no doubt, even if both go up and down a lot. Checking whether two separate intervals overlap would miss that.
+
+**When there is no answer.** If a strategy traded so rarely that some draws have no trades, those draws have no profit per MWh.
+The interval is then left empty. Skipping those draws would keep only the ones where it traded. This happens in the
+small sample but not in the full study.
+
+**What happened.** The load signal's Sharpe interval is 0.73 to 2.28, and against always selling it is ahead by 0.25 to 3.23. Every
+other signal has an interval for its own Sharpe that includes zero.
+
+**What it cannot tell you.** It can only shuffle days that happened. One single day made a third of the load signal's profit, and about 37% of
+the draws leave that day out while others have it two or three times. That is why the interval is wide. But most draws
+are still 20% to 38% days from 2022, because 365 of the 1,279 days are. Using only 2023 and 2024 the interval is -1.79 to 0.73. It
+also knows nothing about the other 39 setups that were tried.
+
 ## Clock changes
 
 One day in March has 23 hours and one in November has 25, with 1 a.m. twice. The code builds the list of hours that

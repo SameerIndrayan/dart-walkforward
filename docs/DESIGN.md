@@ -93,3 +93,9 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
   replace one, and trials are counted by distinct hash.
 - Only settings that can change that row are hashed. A new cutoff list leaves the unfiltered rows alone.
 - Lambdas are not separate trials. They are chosen on forecast error inside each window and never compared on profit.
+- Intervals come from a circular block bootstrap of test days with 14 day blocks, 10,000 resamples and percentile limits. The block
+  length, level and seed are in the config and were committed before the full run. Only the final daily profits are resampled,
+  so the thresholds stay as chosen.
+- All strategies share the same drawn days, and a difference from a baseline is taken inside each resample.
+- If any resample has no answer (no trades, or no spread) the interval is empty. Dropping those would bias it.
+- Bootstrap settings are not in the trial hash, because they do not change any trade.
