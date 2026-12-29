@@ -5,7 +5,7 @@
 ### Added
 
 - Second signal: the price gap in the same hour a week earlier. It loses $1.01 per MWh out of sample after costs, against
-  $0.38 for the first signal.
+  $0.38 for the first signal. ([#25])
 - Signals are declared in one registry and each gets the same walk-forward test. `summary.csv` has a row per signal, and
   `trials.csv` has a new `strategy` column.
 - Load forecasts are read as one row per zone, hour and forecast version, with the time each version was saved. The run
