@@ -20,6 +20,11 @@ last_week_for <- function(prices, days_back = 7) {
   build_signal_table(prices, list(days_back = days_back), 5, repo_path("sql", "same_hour_last_week.sql"))
 }
 
+# loads go straight on the price rows as if the bid join had already run
+change_for <- function(rows, days_back = 7) {
+  build_signal_table(rows, list(days_back = days_back), 5, repo_path("sql", "forecast_change.sql"))
+}
+
 bid_forecasts_for <- function(bids, forecasts) {
   join_bid_forecasts(bids, forecasts, 5, repo_path("sql", "bid_forecast.sql"))
 }
