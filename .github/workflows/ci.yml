@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # pinned so renv gets ready made linux binaries for the locked versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # same dated snapshot as renv.lock or setup-r swaps in the latest packages
+      RSPM: https://packagemanager.posit.co/cran/__linux__/noble/2026-09-25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.5.3"
+          use-public-rspm: true
+      # igraph comes in through targets and needs these at load time
+      - name: Install system libraries
+        run: sudo apt-get update && sudo apt-get install -y libglpk-dev libxml2-dev
+      - uses: r-lib/actions/setup-renv@v2
+      - name: Run tests
+        run: Rscript tests/testthat.R
+      - name: Run the pipeline on the committed sample
+        env:
+          DART_CONFIG: config-extract.yml
+        run: |
+          Rscript -e 'targets::tar_make()'
+          cat output/extract/summary.csv
+      - name: Check that a second run has nothing to do
+        env:
+          DART_CONFIG: config-extract.yml
+        run: Rscript -e 'stopifnot(length(targets::tar_outdated()) == 0)'
