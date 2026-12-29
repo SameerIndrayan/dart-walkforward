@@ -21,15 +21,19 @@ expected_shortfall <- function(pnl, level = 0.95) {
   -mean(sort(pnl)[seq_len(tail_days)])
 }
 
+net_per_mwh <- function(pnl, mwh) {
+  # nothing traded has no profit per mwh
+  if (sum(mwh) > 0) sum(pnl) / sum(mwh) else NA_real_
+}
+
 risk_summary <- function(daily) {
   traded <- daily[mwh > 0]
-  total_mwh <- sum(daily$mwh)
   data.table::data.table(
     days = nrow(daily),
     days_traded = nrow(traded),
-    mwh = total_mwh,
+    mwh = sum(daily$mwh),
     net_pnl = sum(daily$pnl),
-    net_per_mwh = if (total_mwh > 0) sum(daily$pnl) / total_mwh else NA_real_,
+    net_per_mwh = net_per_mwh(daily$pnl, daily$mwh),
     sharpe = annualised_sharpe(daily$pnl),
     max_drawdown = max_drawdown(daily$pnl),
     es95 = expected_shortfall(daily$pnl),

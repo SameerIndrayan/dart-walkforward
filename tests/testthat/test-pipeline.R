@@ -26,7 +26,8 @@ local_pipeline <- function(env = parent.frame()) {
     walkforward = list(train_days = 14L, test_days = 10L, embargo_days = 2L, thresholds = c(0, 1, Inf)),
     volatility_filter = list(lookback_days = 7L, min_days = 3L, cutoff_quantiles = c(0.5, 1)),
     execution = list(position_mw = 1, fee_per_mwh = 0.1, slippage_per_mwh = 0.2),
-    baseline = list(random_seed = 7L)
+    baseline = list(random_seed = 7L),
+    bootstrap = list(block_days = 7L, resamples = 50L, level = 0.9, seed = 11L)
   )
   yaml::write_yaml(cfg, "config.yml")
 }
@@ -100,7 +101,7 @@ run_pipeline <- function() {
 # signals that read the load forecast
 load_signals <- c("forecast_change", "ridge")
 
-report_steps <- c("daily", "summary_table", "summary_file", "equity_file")
+report_steps <- c("daily", "interval_table", "summary_table", "summary_file", "equity_file")
 
 test_that("a rerun with nothing changed runs nothing", {
   local_pipeline()
@@ -173,6 +174,9 @@ test_that("each other section only reaches its own steps", {
   work <- function() grep("_cfg$|^zones$", run_pipeline(), value = TRUE, invert = TRUE)
   edit_config("baseline", "random_seed", 8L)
   expect_setequal(work(), report_steps)
+  # new blocks only redo the intervals and the table they go in
+  edit_config("bootstrap", "seed", 12L)
+  expect_setequal(work(), c("interval_table", "summary_table", "summary_file"))
   # more training pushes the first test day back a week
   edit_config("walkforward", "train_days", 21L)
   expect_setequal(work(), c(
@@ -193,6 +197,9 @@ test_that("every signal reaches the results and editing one leaves the others al
   local_pipeline()
   run_pipeline()
   expect_equal(targets::tar_read(summary_table)$strategy, c(all_signals, filtered_name(all_signals), "always_sell", "random"))
+  # the file people read has the intervals next to the numbers they belong to
+  written <- fread("output/raw/summary.csv")
+  expect_true(all(c("sharpe_low", "net_per_mwh_high", "sharpe_minus_random_low", "net_per_mwh_minus_always_sell_high") %in% names(written)))
   trials <- fread("output/raw/trials.csv")
   # three thresholds in every fold for each signal
   expect_equal(trials[, .N, by = strategy]$strategy, c(all_signals, filtered_name(all_signals)))

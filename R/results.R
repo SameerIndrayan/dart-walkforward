@@ -24,6 +24,11 @@ summarise_strategies <- function(daily) {
   daily[, risk_summary(.SD), by = strategy]
 }
 
+add_intervals <- function(summary, intervals) {
+  if (!identical(summary$strategy, intervals$strategy)) stop("intervals are for other strategies than the summary")
+  cbind(summary, intervals[, !"strategy"])
+}
+
 strategy_labels <- function() {
   signals <- vapply(signal_registry(), `[[`, character(1), "label")
   filtered <- stats::setNames(paste0(signals, ", filtered"), filtered_name(names(signals)))
