@@ -4,6 +4,9 @@
 
 ### Added
 
+- Net profit, MWh sold and MWh bought by zone and hour for every strategy in `exposure.csv`, with a heatmap in `exposure.png`. Turnover is in
+  `summary.csv`, and `concentration.csv` has the results without the best and worst 1, 5 and 10 days. The load signal keeps $84,785 of its
+  $392,697 without its best ten days, and ridge loses money without its best five. ([#34])
 - Break-even cost of every strategy in `summary.csv`, and the same trades scored at costs from $0 to $4 per MWh in `cost_sweep.csv` and
   `cost_sweep.png`. The load signal breaks even at $2.85 per MWh and ridge at $3.13, against the $0.3833 charged. The load signal's
   is -$0.03 over 2023 and 2024. The range is in a new `cost_sweep` section of the config. ([#33])

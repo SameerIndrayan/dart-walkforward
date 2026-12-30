@@ -543,6 +543,57 @@ But the load signal's break-even is $5.86 in 2022 and -$0.03 over 2023 and 2024.
 - Every hour gets the same cost. On a storm day slippage could be much larger, and those days made most of the money.
 - A high break-even is not proof of skill. It is worked out from the same lucky days as the profit.
 
+## Where the profit comes from
+
+One total can hide a lot. So the same hourly profits are added up in two other ways: by zone and hour, and by day with the biggest days taken out.
+
+**By zone and hour.** This is the example in `tests/testthat/test-exposure.R`, with a cost of $0.50 per MWh:
+
+| Day | Zone | Hour | Position | Day-ahead | Real-time | Net profit |
+|---|---|---|---|---|---|---|
+| 1 | NORTH | 0 | sell | $40 | $30 | $9.50 |
+| 1 | WEST | 0 | sell | $40 | $55 | -$15.50 |
+| 1 | NORTH | 1 | buy | $25 | $35 | $9.50 |
+| 1 | WEST | 1 | none | -$30 | -$30 | $0 |
+| 2 | NORTH | 0 | sell | $50 | $49 | $0.50 |
+| 2 | WEST | 0 | none | $20 | $20 | $0 |
+| 2 | NORTH | 1 | buy | $30 | $33 | $2.50 |
+| 2 | WEST | 1 | buy | $10 | $14 | $3.50 |
+
+Adding over days gives the four squares of a small heatmap:
+
+| Zone | Hour 0 | Hour 1 | Total |
+|---|---|---|---|
+| NORTH | $10.00 | $12.00 | $22.00 |
+| WEST | -$15.50 | $3.50 | -$12.00 |
+| Total | -$5.50 | $15.50 | $10.00 |
+
+By day the same rows give $3.50 and $6.50, which is also $10. Every hour lands in exactly one square and one day, so the totals must match. If
+they do not, rows were lost or counted twice. The tests check this on the real sample prices and on the files the pipeline writes.
+
+**Turnover.** A stock can be held for months, so its turnover says how often it is replaced. A virtual trade is always closed at the
+real-time price of its own hour, so everything is replaced every day. What is left to measure is how much was traded. Here it is 6 MWh over 2 days, or 3 a
+day. There were 8 chances to trade 1 MW, so the share of the limit is 6 / 8 = 75%.
+
+**Dropping days.** Take five days with profits of 5, -3, 10, 1 and -8. The total is 5.
+
+| Dropped | Without 1 day | Without 2 days |
+|---|---|---|
+| best | 5 - 10 = -5 | -5 - 5 = -10 |
+| worst | 5 + 8 = 13 | 13 + 3 = 16 |
+| both ends | 5 - 10 + 8 = 3 | 1 |
+
+One good day is the whole difference between winning and losing here. Dropping both ends is the fairer test, since it takes away luck of both kinds.
+
+**What happened.** The load signal made $392,697, and $84,785 without its best ten days. Without the ten best and ten worst it made $166,874. Half of its
+profit came from the morning and evening hours when demand climbs or peaks (6 to 8 and 17 to 19).
+
+**What it cannot tell you.**
+
+- The heatmap looks like 264 results, but neighbouring squares share the same days and weather. One storm colors a whole block.
+- The good squares are known only afterwards. Trading just those would be choosing on the test days.
+- The best and worst days are also known only afterwards. This shows how fragile a total is. It is not a better estimate of it.
+
 ## Clock changes
 
 One day in March has 23 hours and one in November has 25, with 1 a.m. twice. The code builds the list of hours that

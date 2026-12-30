@@ -51,6 +51,7 @@ enough to make money after costs. Two things make it easy to fool yourself:
 10. Estimate the probability of backtest overfitting. Cut the test days into 16 blocks, pick the best of the 40 setups on 8 of them,
     and see where it ranks on the other 8. Do this for all 12,870 ways to split the blocks.
 11. Keep the same trades, charge them other costs from $0 to $4 per MWh, and work out the cost where net profit is zero.
+12. Add up profit by zone and hour, measure turnover, and take out the best and worst 1, 5 and 10 days to see how much is left.
 
 2025 is kept as a holdout. The code refuses to load it for now.
 
@@ -89,6 +90,9 @@ flowchart LR
   G --> S[cost sweep and break-even]
   S --> H
   S --> U[cost_sweep.csv, cost_sweep.png]
+  G --> AA[profit by zone and hour, best and worst days]
+  AA -->|turnover| H
+  AA --> AB[exposure.csv, exposure.png, concentration.csv]
   F -->|daily profit of every setup| Q[overfitting check, all splits of 16 blocks]
   W --> Q
   T --> Q
@@ -294,6 +298,61 @@ profit is zero. The last column takes off the $0.1333 fee, so it is the slippage
   backtest. No cost was picked from the sweep, so it adds no setups to the trial log.
 - `summary.csv` has the `break_even_cost` and `break_even_slippage` columns. Every cost in steps of $0.05 is in `output/raw/cost_sweep.csv`.
 
+### Where the profit comes from
+
+![Heatmaps of net profit by zone and hour of the day for the four signals without the filter](docs/img/exposure.png)
+
+Each square is one zone and one hour of the day over all 1,279 test days. Zones run from the west of the state down to Long Island. The
+squares of a strategy add up to its net P&L in the results table, and a test checks that.
+
+- The load signal made money in 232 of its 264 squares. That is not 232 separate wins. The zones mostly win and lose on the same
+  days: the typical correlation between two zones' daily profits is 0.77.
+- Six hours, the ones starting at 6, 7, 8, 17, 18 and 19, made $201,203 of its $392,697 (51%) with 25% of its MWh. The six zones from Capital
+  to Long Island made 77% with 56% of the MWh. West made $5,813.
+- One day shows up here too. The hour starting at 8 made $50,821, and $23,808 without 24 December 2022.
+- Lagged DART loses in the six zones from Capital to Long Island and makes $30,015 in the other five. I did not drop zones after
+  seeing this, because that would be picking on the test days.
+
+**Turnover.** Each position is closed at the real-time price on the same day, so nothing is carried over and turnover is just how much was traded.
+The limit is 264 MWh a day (1 MW in 11 zones for 24 hours).
+
+| Strategy | MWh per day | Share of the limit | Day-ahead value traded | Net P&L / value |
+|---|---|---|---|---|
+| Lagged DART signal | 91.0 | 34% | $5,696,760 | -0.77% |
+| Same hour last week | 56.0 | 21% | $3,354,164 | -2.15% |
+| Load forecast change | 124.5 | 47% | $8,907,952 | 4.41% |
+| Ridge regression | 67.0 | 25% | $5,466,836 | 4.31% |
+| Lagged DART, filtered | 67.9 | 26% | $3,956,073 | -0.52% |
+| Same hour last week, filtered | 51.0 | 19% | $3,043,463 | -2.48% |
+| Load forecast change, filtered | 112.8 | 43% | $7,786,402 | 4.44% |
+| Ridge regression, filtered | 49.6 | 19% | $3,604,729 | 1.32% |
+| Always sell day-ahead | 264.0 | 100% | $15,693,650 | -1.10% |
+| Random direction | 264.0 | 100% | $15,693,650 | -0.69% |
+
+**Without the best and worst days.** Net P&L after dropping whole days. Each strategy drops its own.
+
+| Strategy | All days | No best 1 | No best 5 | No best 10 | No worst 1 | No worst 5 | No worst 10 | No best 10 or worst 10 |
+|---|---|---|---|---|---|---|---|---|
+| Lagged DART signal | -$44,045 | -$58,904 | -$97,901 | -$128,460 | -$26,490 | $25,815 | $57,772 | -$26,643 |
+| Same hour last week | -$72,124 | -$77,837 | -$95,300 | -$110,910 | -$53,004 | -$12,404 | $20,789 | -$17,997 |
+| Load forecast change | $392,697 | $262,032 | $146,204 | $84,785 | $404,082 | $440,267 | $474,787 | $166,874 |
+| Ridge regression | $235,527 | $87,566 | -$24,255 | -$95,280 | $256,446 | $307,120 | $352,747 | $21,940 |
+| Lagged DART, filtered | -$20,745 | -$28,392 | -$54,459 | -$73,331 | -$5,608 | $29,462 | $45,822 | -$6,764 |
+| Same hour last week, filtered | -$75,405 | -$81,118 | -$97,686 | -$111,533 | -$56,285 | -$16,036 | $10,854 | -$25,275 |
+| Load forecast change, filtered | $345,333 | $214,668 | $123,834 | $69,036 | $356,717 | $386,364 | $413,802 | $137,505 |
+| Ridge regression, filtered | $47,441 | -$10,633 | -$68,884 | -$101,988 | $61,481 | $100,602 | $131,082 | -$18,347 |
+| Always sell day-ahead | -$172,492 | -$193,902 | -$256,464 | -$317,317 | -$24,329 | $115,879 | $210,575 | $65,750 |
+| Random direction | -$108,225 | -$123,777 | -$138,244 | -$148,677 | -$104,715 | -$92,084 | -$80,524 | -$120,977 |
+
+- Ten days out of 1,279 made 78% of the load signal's profit. Nine of the ten were in 2022.
+- Ridge loses money without its best five days, and the filtered ridge without its best one.
+- A few days decide the losers too. Every strategy except random makes money once its ten worst days are gone. So dropping only bad
+  days proves nothing, and dropping only good days is just as one-sided. Taking both ends off is fairer.
+- With ten days off each end the load signal's Sharpe goes up, from 1.34 to 1.75. The big days add more swing than profit. This does not make the
+  signal better, because nobody knows in advance which days to skip.
+- `exposure.csv` has every strategy, zone and hour with MWh sold and bought. `concentration.csv` also has the 1 and 5 day rows for both ends, net per
+  MWh and Sharpe. The turnover columns are in `summary.csv`. All are in `output/raw/`.
+
 ### 40 setups were tried
 
 A result picked from many tries looks better than it is, so the number of tries has to be known.
@@ -410,6 +469,7 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
   left out.
 - Every bid is assumed to clear and to have no effect on the price.
 - The 11 zones move together, so this is much less than 11 independent bets.
+- The zone and hour totals and the dropped days are chosen by looking at the test results. They describe what happened and are not rules to trade on.
 - Prices are the ones NYISO posts today. If an old price was corrected later, the backtest sees the corrected one.
 
 - Ten of the 1,461 forecast files carry a save time after the next day's bid deadline. If NYISO only saved them again,

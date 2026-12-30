@@ -1,4 +1,5 @@
-compare_strategies <- function(positions, position_mw, cost_per_mwh, seed) {
+# the rows every strategy was tested on and one column of positions per strategy
+strategy_books <- function(positions, position_mw, seed) {
   runs <- split(positions, by = "strategy")
   # any signal gives the baselines their rows since they must all match
   rows <- runs[[1]]
@@ -14,8 +15,13 @@ compare_strategies <- function(positions, position_mw, cost_per_mwh, seed) {
       random = random_position(rows, position_mw, seed)
     )
   )
+  list(rows = rows, books = books)
+}
+
+compare_strategies <- function(positions, position_mw, cost_per_mwh, seed) {
+  tested <- strategy_books(positions, position_mw, seed)
   data.table::rbindlist(
-    lapply(books, function(p) daily_pnl(rows, p, cost_per_mwh)),
+    lapply(tested$books, function(p) daily_pnl(tested$rows, p, cost_per_mwh)),
     idcol = "strategy"
   )
 }
@@ -64,9 +70,9 @@ figure_theme <- function() {
     ggplot2::theme(legend.position = "top", plot.background = ggplot2::element_rect(fill = "white", colour = NA))
 }
 
-save_figure <- function(figure, path) {
+save_figure <- function(figure, path, height = 5) {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
-  ggplot2::ggsave(path, figure, width = 9, height = 5, dpi = 130)
+  ggplot2::ggsave(path, figure, width = 9, height = height, dpi = 130)
   path
 }
 
