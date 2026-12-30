@@ -7,7 +7,7 @@ First release. It has the 2021 to 2024 backtest, the 2025 holdout result and an 
 ### Added
 
 - Release notes for 1.0.0 with the results, the known limits and how to cite it. The README now starts from `git clone` and says what to expect from the sample run.
-  Tests compare the numbers in the notes with `results/` and check that CI runs the same setup commands as the README.
+  Tests compare the numbers in the notes with `results/` and check that CI runs the same setup commands as the README. ([#42])
 - The README has a CI badge for the main branch, a diagram with every file in `R/`, a list of the command behind each number, and sections on what I learned and next steps.
   Tests check the diagram, the command list and the links between files. ([#41])
 - One run on the 2025 holdout, with the result in the README and on the tear sheet. The load forecast change signal, named in advance, lost $2,976 after costs with a Sharpe
