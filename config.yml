@@ -41,3 +41,5 @@ bootstrap:
   resamples: 10000
   level: 0.95 # share of resamples inside the interval
   seed: 20240101
+overfit:
+  blocks: 16 # 80 days each and 12870 ways to split them in half

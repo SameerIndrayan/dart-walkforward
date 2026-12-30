@@ -46,7 +46,8 @@ config_targets <- list(
   tar_target(volatility_window, filter_cfg[c("lookback_days", "min_days")]),
   tar_target(execution_cfg, cfg$execution),
   tar_target(baseline_cfg, cfg$baseline),
-  tar_target(bootstrap_cfg, cfg$bootstrap)
+  tar_target(bootstrap_cfg, cfg$bootstrap),
+  tar_target(overfit_cfg, cfg$overfit)
 )
 
 list(
@@ -148,6 +149,23 @@ list(
   ),
   # adds to the file that is there and skips what it already has
   tar_target(trial_log, append_trials(trial_rows, log_path), format = "file"),
+  # the log only has totals and the overfitting check needs every day
+  tar_target(
+    trial_days,
+    trial_daily(trial_rows, backtest, filtered_backtest, execution_cfg$position_mw, execution_cfg$cost_per_mwh),
+    pattern = map(trial_rows, backtest, filtered_backtest)
+  ),
+  # pick a winner on half of the test days and see where it ends up on the rest
+  tar_target(split_table, overfit_splits(trial_days, overfit_cfg$blocks)),
+  tar_target(splits_file, write_table(split_table, file.path(out_dir, "overfit_splits.csv")), format = "file"),
+  tar_target(
+    overfit_file,
+    write_table(
+      overfit_summary(split_table, trial_days, read_trial_log(trial_log), overfit_cfg$blocks),
+      file.path(out_dir, "overfit.csv")
+    ),
+    format = "file"
+  ),
   # every lambda tried in every fold with its weights
   tar_target(
     fits_file,
