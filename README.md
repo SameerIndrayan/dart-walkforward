@@ -8,6 +8,8 @@ charges costs on every trade, and only lets each decision see prices and forecas
 The best signal looked good on 2021 to 2024, but not after correcting for the number of tries. I then ran 2025 once with frozen settings, and it
 [lost money](#2025-holdout).
 
+This is version 1.0.0. See the [release notes](docs/RELEASE_v1.0.0.md) and the [changelog](CHANGELOG.md).
+
 [docs/tearsheet.html](docs/tearsheet.html) has the whole study on one page. GitHub shows its source, so download it and open it in a browser.
 
 ![Top of the tear sheet: results table, training and test windows, and equity by signal with the first training window shaded](docs/img/tearsheet.png)
@@ -647,28 +649,36 @@ There is one row per strategy and zone, so 88 a day:
 
 ## Next steps
 
-1. Release version 1.0.0.
-2. Turn on the nightly schedule, so the ledger gets its first rows, and push them before each deadline.
-3. Compare the ledger scores with the backtest once there are enough days. The signals and settings stay as they are until then.
-4. Replace the flat $0.25 slippage with one that is higher in volatile hours, since real slippage is likely to be worst on storm days.
+1. Turn on the nightly schedule, so the ledger gets its first rows, and push them before each deadline.
+2. Compare the ledger scores with the backtest once there are enough days. The signals and settings stay as they are until then.
+3. Replace the flat $0.25 slippage with one that is higher in volatile hours, since real slippage is likely to be worst on storm days.
 
 New signals would need new test days, because 2021 to 2025 is used up.
 
 ## How to run
 
-You need R 4.5 and [pandoc](https://pandoc.org/installing.html), which turns the tear sheet into HTML. RStudio already includes pandoc. The first
-command installs the locked package versions.
+You need git, R 4.5 and [pandoc](https://pandoc.org/installing.html), which turns the tear sheet into HTML. RStudio already includes pandoc, but a terminal may not
+find that copy, so check that `pandoc --version` works. The `renv::restore()` line installs the locked package versions in a library for this project only. On Windows, use Git Bash for
+the commands below.
 
 ```sh
+git clone https://github.com/SameerIndrayan/dart-walkforward.git
+cd dart-walkforward
 Rscript -e 'renv::restore()'
 Rscript tests/testthat.R
 ```
+
+Use R from [CRAN](https://cran.r-project.org) on Mac and Windows. It gets ready-made packages. An R from conda compiles all of them, and on my Mac that failed
+at duckdb.
 
 Run offline on the small committed sample (two zones, March 2024 prices and forecasts):
 
 ```sh
 DART_CONFIG=config-extract.yml Rscript -e 'targets::tar_make()'
 ```
+
+It takes a few seconds and ends with a line that says `ended pipeline`. `output/extract/summary.csv` then has ten rows: four signals, the same four with the filter, and two
+baselines. Same hour last week never trades in the sample, so its rows are zero.
 
 Run the full study. This downloads 144 monthly files from NYISO the first time (96 of prices, 48 of forecasts):
 

@@ -71,3 +71,23 @@ test_that("the numbers in the release notes come from the results", {
   # a sign that got lost is caught
   expect_match(check(sub("ratio of -0.08", "ratio of 0.08", notes, fixed = TRUE)), "0.08", all = FALSE, fixed = TRUE)
 })
+
+test_that("ci runs the setup steps of the readme", {
+  lines <- readLines(repo_path("README.md"), encoding = "UTF-8")
+  how <- lines[section_rows(lines, "How to run")]
+  workflow <- trimws(readLines(repo_path(".github", "workflows", "ci.yml")))
+  clone <- match("git clone https://github.com/SameerIndrayan/dart-walkforward.git", how)
+  restore <- match("Rscript -e 'renv::restore()'", how)
+  tests <- match("Rscript tests/testthat.R", how)
+  sample <- match("DART_CONFIG=config-extract.yml Rscript -e 'targets::tar_make()'", how)
+  # clone first then packages then tests then the sample
+  expect_false(is.unsorted(c(clone, restore, tests, sample), na.rm = FALSE))
+  expect_true("- uses: r-lib/actions/setup-renv@v2" %in% workflow)
+  expect_true("- name: Run tests" %in% workflow)
+  expect_true("run: Rscript tests/testthat.R" %in% workflow)
+  expect_true("DART_CONFIG: config-extract.yml" %in% workflow)
+  expect_true("Rscript -e 'targets::tar_make()'" %in% workflow)
+  # the r version in both
+  expect_match(how, "R 4.5", all = FALSE, fixed = TRUE)
+  expect_match(workflow, "r-version: \"4.5.", all = FALSE, fixed = TRUE)
+})
