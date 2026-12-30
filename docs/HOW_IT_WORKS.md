@@ -348,6 +348,21 @@ numbers:
 - Every link to a file or a heading in this repo works. A link to `#40-setups-were-tried` needs a heading that says "40 setups were tried", so renaming the
   heading breaks the test. Links to other websites are not tested, because a site that is down would fail the build.
 
+## What version 1.0.0 means
+
+A version is a name for one exact state of the project. If someone writes "the load signal lost $2,976 in 2025, version 1.0.0", another person can open that
+version and find the same number, even if the project has changed since.
+
+- **The date** in `CHANGELOG.md` is the day of the release. A test checks that it is a real date, not in the future, and not before the holdout was opened, since the release reports
+  that result.
+- **The release notes** repeat the main numbers in plain sentences. `tests/testthat/test-release.R` works each one out from `results/`, the same way as for the README. If a number changes
+  and the notes do not, the test fails.
+- **The clean clone.** My own folder has files that git does not track, like downloaded prices and installed packages. The project could work here and fail for everyone else. So I
+  cloned it into an empty folder and ran the README from the top. That found two gaps: the README never said to clone, and duckdb does not compile with the conda R on my Mac.
+- **CI does the same on every push.** It starts from a fresh copy on Linux. A test compares the commands in the README with the ones CI runs, so the two cannot drift apart.
+
+1.0.0 does not mean that the strategy works. It means that the study is finished and its answer can be checked.
+
 ## How sure are the numbers
 
 The load signal has a Sharpe of 1.34 over 1,279 days. With other days it would have been different, but how different? There

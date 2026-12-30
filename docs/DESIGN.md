@@ -151,6 +151,8 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - The ledger is read at the top of `_targets.R` and not as a file step, because a file step needs the file to exist. A new row or score only rebuilds the page.
 - The panel has no Sharpe ratio, because a few days are too short for one.
 - Pushing is not part of `nightly.sh`. A script that pushes should be turned on by hand.
+- 1.0.0 is a finished study and not a finished track record. The release did not wait for the ledger, because the question about 2021 to 2025 is already answered.
+- A later change of a published result needs a new version. Ledger rows do not, because they only add to the record.
 
 ## Plan for the 2025 holdout
 Written and committed before any 2025 file was downloaded. The commit is tagged `holdout-freeze`.
