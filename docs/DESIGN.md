@@ -180,3 +180,8 @@ Written and committed before any 2025 file was downloaded. The commit is tagged 
 - The unlock compares settings and not code, because a crash like that one has to be fixable. A code change that moves the result is caught by the saved files.
 - The holdout tables have their own section in the README and on the tear sheet, so they are never mixed with the 2021 to 2024 numbers or the 40 logged tries.
 - The tear sheet reads the saved holdout files at the top of `_targets.R`. The sample page leaves them out.
+
+## Worked example
+- It uses real sample prices and the functions of the study, not a second version of the math, so it cannot explain something the code does not do.
+- One zone and one hour means a day has one trade at most, so daily profit is one subtraction. The windows are short enough to do the Sharpe ratio on paper.
+- The hour was picked after looking at 14 zone and hour pairs, because it shows a sell, a buy, a tie and a spike. The page says so, and it is not a trial because nothing is chosen from it.
