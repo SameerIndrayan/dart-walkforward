@@ -28,6 +28,7 @@
 - one-page HTML tear sheet, built from the sample in CI and from the full data locally
 - script that captures the tear sheet for the README, with a test that fails when the picture is of an older page
 - forward ledger that writes tomorrow's positions before the bid deadline, with a hash chain and a check in CI
+- scores for ledger rows once both prices are out, a ledger panel on the tear sheet, and a nightly schedule for cron and launchd
 
 ## Next, in this order
 

@@ -69,6 +69,7 @@ p { max-width: 75ch; }
 p:has(img) { max-width: none; }
 img { max-width: 100%; height: auto; }
 .wide { overflow-x: auto; }
+.wide + .wide { margin-top: 1.2em; }
 table { border-collapse: collapse; font-size: 0.82em; font-variant-numeric: tabular-nums; }
 th, td { padding: 4px 9px; border-bottom: 1px solid #e4e4e4; white-space: nowrap; }
 th { border-bottom: 2px solid #999; vertical-align: bottom; white-space: normal; }
@@ -1830,6 +1831,18 @@ $0.75
 </tbody>
 </table>
 </div>
+</div>
+<div id="forward-ledger" class="section level2">
+<h2>Forward ledger</h2>
+<p>The ledger has no rows yet, so it has no start date. The first
+scheduled run sets it.</p>
+<p>Each night the positions for the next day are written down before
+their prices exist. A row is scored once, after the day is over and
+every day-ahead and real-time price of its zone is out. Until then it is
+pending and has no profit. The scores are in a second file, so the
+original entry stays as it was written. This panel shows the ledger as
+it was when the page was built. It is separate from the test days
+above.</p>
 </div>
 
 

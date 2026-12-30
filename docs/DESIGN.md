@@ -132,7 +132,7 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - The page is static, with PNG figures inside the file and no scripts to load, so it opens offline. The full one is committed as `docs/tearsheet.html`, and a test compares its tables with `results/`.
 - The README picture is taken with a local Chrome and is not a pipeline step, so the study itself does not need a browser. The same page can give a
   slightly different picture on another computer because of its fonts, so the test compares checksums of the committed files and not a new capture.
-- The holdout is a row in the period table and is not shaded, because nothing from 2025 is loaded. The forward ledger panel waits until there is a ledger.
+- The holdout is a row in the period table and is not shaded, because nothing from 2025 is loaded. The forward ledger has its own panel at the end.
 - The ledger is a script and not a pipeline step. A pipeline step can be rebuilt, and a row must never be written a second time.
 - It has a row per strategy and zone with one letter per hour. All eight strategies are written, because choosing one now would be a pick made
   after seeing the results. The baselines are not in it, since always selling needs no record.
@@ -143,3 +143,11 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
   can still fool the check. Pushing each night's rows before the deadline is what covers that.
 - NYISO never posted 19 days of hourly real-time prices in July 2026. They are named in the config, so a new gap still stops the run. Filling them from
   the five minute feed would need a second price source that the backtest never used.
+- Scores are in their own file and point to a ledger row by number and hash. A score column inside the ledger would mean rewriting rows that are hashed.
+- A row is scored only when its zone has both prices for every hour of the day, also hours it did not trade. That way a row cannot be scored on the good half of a day.
+- The first score stays. The cost is saved with it, so a later change of the cost setting shows up in the file and does not move old scores.
+- The scores have no hash chain. Unlike a position, a score can be worked out again by anyone from the ledger and the public prices.
+- Months with pending rows are downloaded again on every try, because NYISO may post a missing day late. When nothing is due there is no download.
+- The ledger is read at the top of `_targets.R` and not as a file step, because a file step needs the file to exist. A new row or score only rebuilds the page.
+- The panel has no Sharpe ratio, because a few days are too short for one.
+- Pushing is not part of `nightly.sh`. A script that pushes should be turned on by hand.

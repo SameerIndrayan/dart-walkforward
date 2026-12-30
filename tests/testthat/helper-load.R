@@ -63,3 +63,13 @@ sample_forecasts <- function() read_forecast_extract(repo_path("data", "extract"
 volatility_for <- function(prices, lookback = 3, min_days = 2, sql_path = repo_path("sql", "volatility.sql")) {
   build_volatility(prices, list(lookback_days = lookback, min_days = min_days), 5, sql_path)
 }
+
+ny_time <- function(text) as.POSIXct(text, tz = market_tz)
+
+# two made up ledger rows with three hours each unless other letters are given
+toy_positions <- function(day, positions = c("S.B", "..."), strategy = "toy") {
+  data.table(
+    delivery_date = as.Date(day), strategy = strategy, zone = c("WEST", "NORTH"), position_mw = "1",
+    positions = positions, threshold = "2", cutoff = "none", settings_hash = "abc"
+  )
+}

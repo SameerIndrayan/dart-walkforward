@@ -9,6 +9,8 @@ cfg <- read_config(config_path)
 out_dir <- file.path("output", cfg$data$source)
 # the research log is committed and the sample keeps its own out of the way
 log_path <- if (cfg$data$source == "raw") "data/trial_log.csv" else file.path(out_dir, "trial_log.csv")
+# read here since the file may not exist yet and targets still sees when its content changes
+forward_ledger <- read_scored_ledger("data/forward_ledger.csv", cfg$timing$bid_deadline_hour)
 
 price_targets <- if (cfg$data$source == "raw") {
   list(
@@ -215,7 +217,7 @@ list(
       tearsheet_template,
       tearsheet_parts(
         daily, folds, exposure_table, sweep_table, break_even_table, summary_table, trial_days, read_trial_log(trial_log),
-        execution_cfg$cost_per_mwh, data_cfg$holdout_start, data_cfg$source == "extract"
+        execution_cfg$cost_per_mwh, data_cfg$holdout_start, data_cfg$source == "extract", forward_ledger
       ),
       file.path(out_dir, "tearsheet.html")
     ),

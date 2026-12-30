@@ -64,7 +64,8 @@ enough to make money after costs. Two things make it easy to fool yourself:
 
 2025 is kept as a holdout. The code refuses to load it for now.
 
-14. Going forward, write tomorrow's positions to a ledger before the bid deadline, so they cannot be changed once prices are out.
+14. Going forward, write tomorrow's positions to a ledger before the bid deadline, so they cannot be changed once prices are out. When both prices
+    of that day are published, score them in a second file.
 
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) walks through each step with small numbers.
 
@@ -126,11 +127,14 @@ flowchart LR
   W -->|every fixed cutoff| T
   AF[NYISO zips, 2026 and later] --> AG[same signals for tomorrow only]
   AG --> AH[forward_ledger.csv, hash chain]
+  AH -->|once both prices are out| AI[forward_ledger_scores.csv]
+  AH --> AE
+  AI --> AE
 ```
 
 `targets` runs these steps and skips the ones whose inputs did not change. Each box is one file in `R/`. The
 point-in-time joins are in `sql/`: one file per signal, and `bid_forecast.sql` for the forecasts. The forward ledger is not a pipeline
-step. It is a script that runs once a night.
+step. Two scripts write and score it every night, and the tear sheet reads the result.
 
 Each section of `config.yml` is tracked separately, so an edit reruns only the steps that use it:
 
@@ -148,6 +152,7 @@ Each section of `config.yml` is tracked separately, so an edit reruns only the s
 | `baseline` | results only |
 | `bootstrap` | the intervals, `summary.csv` and the tear sheet |
 | `overfit` | the overfitting check only |
+| a new ledger row or score | the tear sheet |
 
 Results include the trial log, so any change to the settings of a full run adds rows to `data/trial_log.csv`. More rows for the
 same test days also redo the deflated Sharpe ratios.
@@ -479,7 +484,8 @@ A backtest can always be tuned a little more. Positions written down before the 
 positions for the four signals, with and without the volatility filter, and adds them to `data/forward_ledger.csv`. They are the positions the
 backtest would hold that day, and a test compares the two.
 
-**The ledger has no rows yet.** The first ones come from the first scheduled run, and nothing is filled in for earlier days.
+**The ledger has no rows yet**, so it has no start date and no scores. The first ones come from the first scheduled run, and nothing is filled in for earlier
+days. The last panel of the tear sheet shows the start date once there is one.
 
 There is one row per strategy and zone, so 88 a day:
 
@@ -494,7 +500,11 @@ There is one row per strategy and zone, so 88 a day:
 
 - `Rscript scripts/check_ledger.R` fails on an edited, removed, swapped, repeated or back-dated row, and CI runs it. The number of rows and the last hash
   are also in `data/forward_ledger_tip.csv`, because a chain alone cannot show that its last rows were cut off.
-- Running the script again for the same day adds nothing. After 5 a.m. New York time it refuses to write.
+- `scripts/score_ledger.R` adds the profit of each row to `data/forward_ledger_scores.csv`. It never writes to the ledger file, so the original entry stays
+  byte for byte the same, and a test checks that. A row is pending until its delivery day is over and every day-ahead and real-time price of its zone is out.
+- A score has the row number and hash of its entry, the time, the MWh, the gross profit, the cost per MWh and the net profit. It is written once. If NYISO
+  corrects a price later, the score stays. The check script also fails when a score does not fit its row or does not add up.
+- Running the write script again for the same day adds nothing. After 5 a.m. New York time it refuses to write.
 - It only downloads months from January 2026 on, so the 2025 holdout stays closed.
 - The chain does not stop someone from rewriting the whole file with new hashes. The proof against that is outside the file: each night's rows have
   to be committed and pushed before the deadline.
@@ -542,19 +552,46 @@ It opens `docs/tearsheet.html` without a window and saves everything above the D
 and the picture go in `docs/img/tearsheet_source.csv`, and a test fails if the page changes and the picture was not taken again. To capture another
 page, give both files: `Rscript scripts/screenshot.R output/extract/tearsheet.html output/extract/tearsheet.png`.
 
-Write tomorrow's positions, then check the ledger. This only works between midnight and 5 a.m. New York time, when yesterday's prices are complete and bids
+### Daily schedule
+
+Write tomorrow's positions, score the days that are over, then check both files. Writing only works between midnight and 5 a.m. New York time, when yesterday's prices are complete and bids
 are still open:
 
 ```sh
 Rscript scripts/write_ledger.R
+Rscript scripts/score_ledger.R
 Rscript scripts/check_ledger.R
 ```
 
-To do it every night, add a line like this to cron on a computer set to New York time. It tries four times, and tries after the first success add nothing:
+`scripts/nightly.sh` runs the first two. It still scores old rows when tomorrow could not be written. Run it four times a night on a computer that is
+awake and set to New York time. Runs after the first success add nothing. Make the folder for the log first with `mkdir -p output`.
+
+**Linux, with cron.** Add these lines with `crontab -e`. Cron has a short `PATH`, so put the folder that `which Rscript` shows in it:
 
 ```
-15 1-4 * * * cd /path/to/this/repo && Rscript scripts/write_ledger.R
+PATH=/usr/local/bin:/usr/bin:/bin
+15 1-4 * * * sh /path/to/this/repo/scripts/nightly.sh >> /path/to/this/repo/output/nightly.log 2>&1
 ```
+
+**Mac, with launchd.** [`scripts/dart-ledger.plist`](scripts/dart-ledger.plist) has the same four times. Fill in the folder and load it:
+
+```sh
+mkdir -p ~/Library/LaunchAgents
+sed "s|/path/to/this/repo|$PWD|" scripts/dart-ledger.plist > ~/Library/LaunchAgents/dart-ledger.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dart-ledger.plist
+```
+
+`launchctl bootout gui/$(id -u)/dart-ledger` stops it again. If the computer is not on New York time, change the hours: 1 to 4 a.m. in New York is 10 p.m. to 1 a.m. in
+California.
+
+**Push before 5 a.m.** The rows only prove something once a copy is somewhere else. Neither schedule pushes for you. This cron line commits the ledger files and nothing
+else, half an hour after each try. It needs a git login that works without a prompt:
+
+```
+45 1-4 * * * cd /path/to/this/repo && { git add data/forward_ledger*.csv && git commit -m "add ledger rows" -- data/forward_ledger*.csv; git push; }
+```
+
+The page in `docs/` does not follow the ledger by itself. Run the full study, `publish_results.R` and `screenshot.R` again to update it. Only the tear sheet step reruns.
 
 The sample is only there to show that the code runs. Its 15 test days say nothing about the signals.
 
@@ -589,7 +626,8 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
 - The README check compares text with files. It cannot tell if the files are right, and numbers that are settings are on a list in
   `R/readme_facts.R` and only checked by eye. The numbers in the other docs are not checked.
 - The zone and hour totals and the dropped days are chosen by looking at the test results. They describe what happened and are not rules to trade on.
-- The forward ledger is empty and its rows are not scored yet. NYISO never posted hourly real-time prices for 19 days in July 2026, so those days are
+- The forward ledger is empty, so there is no true out-of-sample record yet. A few weeks of it will say little either, because the profit so far came from a few days.
+  A day NYISO never posts stays pending for good, and the page counts it. NYISO never posted hourly real-time prices for 19 days in July 2026, so those days are
   left out of its history and training.
 - Prices are the ones NYISO posts today. If an old price was corrected later, the backtest sees the corrected one.
 

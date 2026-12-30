@@ -65,8 +65,44 @@ verdict <- function(s) {
   )
 }
 
+# the start date and what has been scored so far
+ledger_panel <- function(ledger) {
+  log <- ledger$log
+  scores <- ledger$scores
+  if (nrow(log) == 0) {
+    return(list(start = "The ledger has no rows yet, so it has no start date. The first scheduled run sets it.", status = NULL, results = NULL))
+  }
+  days <- as.Date(unique(log$delivery_date))
+  span <- as.integer(max(days) - min(days)) + 1L
+  first_written <- format(parse_utc(log$written_at[1]), "%Y-%m-%d %H:%M", tz = market_tz)
+  start <- paste0(
+    "The ledger starts with delivery on ", long_date(min(days)), ". That first entry was written on ",
+    long_date(as.Date(substr(first_written, 1, 10))), " at ", substr(first_written, 12, 16), " New York time, before bids closed."
+  )
+  status <- data.table::data.table(
+    `First delivery day` = long_date(min(days)), `Last delivery day` = long_date(max(days)),
+    `Days written` = plain(length(days), 0), `Days missing` = plain(span - length(days), 0),
+    `Rows scored` = plain(nrow(scores), 0), `Rows pending` = plain(nrow(log) - nrow(scores), 0)
+  )
+  # rows without a score keep a missing value here and never a zero
+  rows <- merge(log[, .(row, strategy)], scores[, .(row, mwh, net_pnl)], by = "row", all.x = TRUE)
+  book <- rows[, .(
+    scored = sum(!is.na(net_pnl)), pending = sum(is.na(net_pnl)),
+    mwh = sum(mwh, na.rm = TRUE), net = sum(net_pnl, na.rm = TRUE)
+  ), by = strategy]
+  # same order as the other tables
+  book <- book[order(match(strategy, names(strategy_labels())))]
+  results <- data.table::data.table(
+    Strategy = table_names(book$strategy), `Rows scored` = plain(book$scored, 0), `Rows pending` = plain(book$pending, 0),
+    `MWh traded` = or_none(ifelse(book$scored > 0, 1, NA), plain(book$mwh, 0)),
+    `Net P&L` = or_none(ifelse(book$scored > 0, 1, NA), money(book$net)),
+    `Net per MWh` = or_none(ifelse(book$mwh > 0, 1, NA), cents(book$net / book$mwh))
+  )
+  list(start = start, status = status, results = results)
+}
+
 # all numbers and figures are made here where targets can see the functions they use
-tearsheet_parts <- function(daily, folds, exposure, sweep, zeros, summary, trial_days, log, cost_per_mwh, holdout_start, is_sample) {
+tearsheet_parts <- function(daily, folds, exposure, sweep, zeros, summary, trial_days, log, cost_per_mwh, holdout_start, is_sample, ledger) {
   # a figure of other days than the windows would be marked wrong
   if (min(daily$delivery_date) != min(folds$test_start) || max(daily$delivery_date) != max(folds$test_end)) {
     stop("the daily profits do not cover the test windows")
@@ -85,7 +121,8 @@ tearsheet_parts <- function(daily, folds, exposure, sweep, zeros, summary, trial
     equity = draw_equity(daily, folds) + room,
     drawdown = draw_drawdown(daily, folds) + room,
     heatmap = draw_exposure(exposure),
-    costs = draw_costs(sweep, zeros, cost_per_mwh)
+    costs = draw_costs(sweep, zeros, cost_per_mwh),
+    ledger = ledger_panel(ledger)
   )
 }
 

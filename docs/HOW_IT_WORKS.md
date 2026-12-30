@@ -643,6 +643,9 @@ The figure draws it below zero, and the lowest point, 7, is the max drawdown in 
 **The trial table.** Each setup has its training Sharpe next to its test Sharpe. The setups that failed are there too. If you only saw the best row,
 you could not tell skill from the best of 40 tries.
 
+**The last panel** is the forward ledger: the first delivery day, how many days were written or missed, how many rows are scored or pending, and the profit of the scored ones.
+It says so when there are no rows yet.
+
 **What it cannot tell you.** The page shows the same files as the README, so it is not a second check of the backtest. The sample version covers
 15 test days and says so at the top.
 
@@ -690,6 +693,32 @@ even if a second run would give other positions.
 **What it cannot tell you.** Someone who rewrites every row, every hash and the tip file gets a clean check. So does someone who sets the computer's clock back
 and has written nothing in between. A file cannot prove its own age. That takes a copy somewhere else, which is why the rows have to be pushed before the
 deadline. Days that were skipped are allowed, but the check prints how many there are.
+
+### Scoring a row
+
+A row says what was traded but not what it earned. That is only known a day later. Say the row for WEST on 31 December 2026 starts with `S.B` and has no other
+trades. These prices are made up for the test in `tests/testthat/test-scores.R`:
+
+| Hour | Letter | Day-ahead | Real-time | Profit before cost |
+|---|---|---|---|---|
+| 0 | `S` | $40 | $30 | 40 - 30 = $10 |
+| 1 | `.` | $30 | $50 | no trade |
+| 2 | `B` | $20 | $35 | 35 - 20 = $15 |
+
+That is $25 on 2 MWh. The cost is 2 times $0.3833, so the score is $24.2334.
+
+**When a row is pending.** The script looks at every row without a score and asks two things. Is the delivery day over in New York? Does the zone have both prices
+for all of its hours? If either answer is no, the row is left for the next night. Pending rows have no profit, which is not the same as a profit of zero.
+
+**Why there is a second file.** Writing the score into the ledger row would change a row that is already hashed. So the score goes in `forward_ledger_scores.csv` with
+the number and hash of its row. The test compares checksums of the ledger before and after scoring and they must be the same.
+
+**Scored once.** A second run skips rows that have a score, even if a price was corrected in between. If scores could be redone, I could pick the version I like.
+The scores file itself can still be edited by hand. The check catches an edit that no longer adds up, but not one made carefully. Anyone can catch that by working out the
+profit again from the letters and the public prices.
+
+**What to expect from it.** This is the only part of the project where nobody could have seen the answer first. It is also slow. The backtest has 1,279 days and still cannot tell
+the best signal from luck, so a few weeks of ledger will not settle anything.
 
 ## Clock changes
 

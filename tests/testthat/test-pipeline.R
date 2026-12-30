@@ -258,6 +258,22 @@ test_that("every signal reaches the results and editing one leaves the others al
   expect_equal(after[!strategy %in% edited], before[!strategy %in% edited])
 })
 
+test_that("a new ledger row or score only makes the page again", {
+  local_pipeline()
+  run_pipeline()
+  path <- "data/forward_ledger.csv"
+  append_ledger(toy_positions("2026-12-31", strrep(c("S", "."), 24), "ridge"), path, ny_time("2026-12-30 01:15:00"))
+  expect_equal(run_pipeline(), "tearsheet_file")
+  page <- function() paste(readLines("output/raw/tearsheet.html", encoding = "UTF-8"), collapse = " ")
+  expect_match(page(), "31 December 2026", fixed = TRUE)
+  prices <- flat_prices("2026-12-31", 1, zones = c("NORTH", "WEST"), dam = 1031, rt = 30)
+  append_scores(prices, path, 0.5, ny_time("2027-01-01 01:15:00"))
+  expect_equal(run_pipeline(), "tearsheet_file")
+  # 24 times 1001 less 0.50 each
+  expect_match(page(), "$24,012", fixed = TRUE)
+  expect_equal(run_pipeline(), character(0))
+})
+
 test_that("adding a month only reads the new one", {
   local_pipeline()
   run_pipeline()

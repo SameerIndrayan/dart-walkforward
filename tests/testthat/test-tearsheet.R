@@ -27,7 +27,24 @@ small_trials <- function() {
   list(log = log, days = days)
 }
 
-small_parts <- function(is_sample = TRUE, daily = small_daily()) {
+no_ledger <- function() read_scored_ledger("no such ledger.csv")
+
+# two nights with two zones each and only the first day scored
+small_ledger <- function(env = parent.frame()) {
+  path <- file.path(withr::local_tempdir(.local_envir = env), "ledger.csv")
+  add <- function(day, now) {
+    # ridge is written first to see that the page puts it second
+    both <- rbind(toy_positions(day, strrep(c("S", "."), 24), "ridge"), toy_positions(day, strrep(c("B", "."), 24), "lagged_dart"))
+    append_ledger(both, path, ny_time(now))
+  }
+  add("2026-12-31", "2026-12-30 01:15:00")
+  add("2027-01-02", "2027-01-01 02:15:00")
+  prices <- flat_prices("2026-12-31", 1, zones = c("NORTH", "WEST"), dam = 31, rt = 30)
+  append_scores(prices, path, 0.5, ny_time("2027-01-01 02:15:00"))
+  read_scored_ledger(path)
+}
+
+small_parts <- function(is_sample = TRUE, daily = small_daily(), ledger = no_ledger()) {
   tried <- small_trials()
   zeros <- break_even(daily, 0.5, 0.1)
   extra <- list(
@@ -37,7 +54,7 @@ small_parts <- function(is_sample = TRUE, daily = small_daily()) {
   exposure <- CJ(strategy = "lagged_dart", zone = c("WEST", "N.Y.C."), hour_local = 0:23)[, net_pnl := 1]
   tearsheet_parts(
     daily, small_folds(), exposure, sweep_costs(daily, 0.5, list(max_per_mwh = 2, step_per_mwh = 0.5)), zeros,
-    Reduce(add_columns, extra), tried$days, tried$log, 0.5, "2025-01-01", is_sample
+    Reduce(add_columns, extra), tried$days, tried$log, 0.5, "2025-01-01", is_sample, ledger
   )
 }
 
@@ -138,7 +155,7 @@ test_that("the page is one file with every section in it", {
   # nothing is left next to it
   expect_equal(list.files(dirname(path)), "sheet.html")
   html <- page_text(path)
-  for (title in c("Training and test periods", "Equity by signal", "Drawdown", "Profit by zone and hour", "Cost curve", "Every setup tried")) {
+  for (title in c("Training and test periods", "Equity by signal", "Drawdown", "Profit by zone and hour", "Cost curve", "Every setup tried", "Forward ledger")) {
     expect_match(html, paste0(title, "</h2>"), fixed = TRUE)
   }
   images <- regmatches(html, gregexpr("<img[^>]*>", html))[[1]]
@@ -151,6 +168,42 @@ test_that("the page is one file with every section in it", {
   tables <- page_tables(path)
   expect_equal(vapply(tables, nrow, integer(1)), c(4L, 4L, 4L))
   expect_equal(tables[[3]], unname(as.matrix(small_parts()$trials)))
+})
+
+test_that("the ledger panel has the start date and keeps pending rows apart", {
+  out <- ledger_panel(small_ledger())
+  expect_match(out$start, "starts with delivery on 31 December 2026.*written on 30 December 2026 at 01:15 New York time")
+  # 1 january was never written
+  expect_equal(unlist(out$status, use.names = FALSE), c("31 December 2026", "2 January 2027", "2", "1", "4", "4"))
+  expect_equal(out$results$Strategy, c("Lagged DART signal", "Ridge regression"))
+  expect_equal(out$results$`Rows pending`, c("2", "2"))
+  # 24 hours at one dollar either way less 24 times 0.50
+  expect_equal(out$results$`Net P&L`, c("-$36", "$12"))
+  expect_equal(out$results$`Net per MWh`, c("-$1.50", "$0.50"))
+})
+
+test_that("a ledger without scores shows none and not zero", {
+  ledger <- small_ledger()
+  ledger$scores <- empty_scores()
+  out <- ledger_panel(ledger)
+  expect_equal(out$status$`Rows pending`, "8")
+  expect_equal(out$results$`Net P&L`, c("none", "none"))
+  expect_equal(out$results$`Net per MWh`, c("none", "none"))
+})
+
+test_that("the page shows the ledger start date or says there is none", {
+  path <- file.path(withr::local_tempdir(), "sheet.html")
+  ledger <- small_ledger()
+  render_tearsheet(repo_path("report", "tearsheet.Rmd"), small_parts(ledger = ledger), path)
+  # line breaks in the html can fall anywhere
+  text <- gsub("\\s+", " ", page_text(path))
+  expect_match(text, "The ledger starts with delivery on 31 December 2026.", fixed = TRUE)
+  tables <- page_tables(path)
+  expect_length(tables, 5)
+  expect_equal(tables[[4]], unname(as.matrix(ledger_panel(ledger)$status)))
+  expect_equal(tables[[5]], unname(as.matrix(ledger_panel(ledger)$results)))
+  render_tearsheet(repo_path("report", "tearsheet.Rmd"), small_parts(), path)
+  expect_match(gsub("\\s+", " ", page_text(path)), "The ledger has no rows yet, so it has no start date.", fixed = TRUE)
 })
 
 test_that("only the sample has the sample warning", {
