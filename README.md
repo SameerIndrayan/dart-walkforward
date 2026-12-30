@@ -46,6 +46,8 @@ enough to make money after costs. Two things make it easy to fool yourself:
 7. Compare with two baselines on the same days: always sell day-ahead, and a random direction.
 8. Put a 95% interval on the Sharpe ratio, the net profit per MWh and the difference from each baseline. The 1,279 test days
    are redrawn 10,000 times in blocks of 14 days, and every strategy gets the same days each time.
+9. Correct each Sharpe ratio for the number of setups tried (the deflated Sharpe ratio), using the count in the trial log and the
+   skew and kurtosis of the daily profits.
 
 2025 is kept as a holdout. The code refuses to load it for now.
 
@@ -78,6 +80,9 @@ flowchart LR
   G --> H[risk summary]
   G --> Y[block bootstrap intervals]
   Y --> H
+  G --> O[deflated Sharpe]
+  T --> O
+  O --> H
   H --> I[summary.csv, trials.csv, equity.png]
   K --> J[fits.csv]
   F -->|every fixed threshold| T[trial_log.csv, append only]
@@ -102,7 +107,8 @@ Each section of `config.yml` is tracked separately, so an edit reruns only the s
 | `baseline` | results only |
 | `bootstrap` | the intervals and `summary.csv` |
 
-Results include the trial log, so any change to the settings of a full run adds rows to `data/trial_log.csv`.
+Results include the trial log, so any change to the settings of a full run adds rows to `data/trial_log.csv`. More rows for the
+same test days also redo the deflated Sharpe ratios.
 
 On the full study, changing the slippage reads no prices again and takes 25 seconds for all four signals with and without
 the filter (one run on my laptop). The intervals were added after that and take about 4 seconds more.
@@ -158,8 +164,8 @@ The next table is the strategy minus the baseline. An interval that includes zer
 
 - Only the load signal, with and without the filter, has intervals above zero for both numbers and against both baselines. No
   other signal can be told apart from zero, or from always selling.
-- That does not prove the load signal. The intervals treat it as the only idea tried, and it is the best of 40 setups. They
-  also assume a year like 2022 is as likely to come back as it was in this sample. On 2023 and 2024 alone its Sharpe
+- That does not prove the load signal. The intervals treat it as the only idea tried, and it is the best of 40 setups. The
+  deflated Sharpe ratio [below](#40-setups-were-tried) corrects for that. The intervals also assume a year like 2022 is as likely to come back as it was in this sample. On 2023 and 2024 alone its Sharpe
   is -0.48, with an interval from -1.79 to 0.73.
 - Ridge makes more per MWh than the load signal, but its interval runs from -$0.65 to $7.62. A few storm days decide it.
 - Beating the random baseline on Sharpe is easy. It pays costs every hour and its daily profit is small and steady, so its
@@ -243,7 +249,9 @@ on that month is not evidence that it works.
   2022 ridge made $147,961 without the filter and $167 with it.
 - The filter raised the average training Sharpe of lagged DART from 1.04 to 1.58. Out of sample it is -0.32.
 
-**40 setups were tried.** A result picked from many tries looks better than it is, so the number of tries has to be known.
+### 40 setups were tried
+
+A result picked from many tries looks better than it is, so the number of tries has to be known.
 Every full run writes each setup to [`data/trial_log.csv`](data/trial_log.csv) with its settings, dates, average training
 Sharpe, out-of-sample results and a hash of the setup. Each signal has ten:
 
@@ -256,9 +264,32 @@ Sharpe, out-of-sample results and a hash of the setup. Each signal has ten:
 
 - 36 of the 40 ever trade, and 21 of those made money. The four "never trade" rows are all the same empty book.
 - The best out-of-sample Sharpe of the 40 is the unfiltered load signal at 1.34. That is the number most likely to be
-  flattered by luck, and it has not been corrected for the 40 tries yet.
+  flattered by luck.
 - The fixed rows are there to be counted, not to choose from. Picking the best one now would be tuning on the test days.
 - Rerunning adds nothing. If a code or data fix changes a result, a new row is added under the same hash and the old one stays.
+
+**After correcting for the 40 tries, no signal is significant.** If none of the 40 setups had any skill, the best one would still
+be expected to show a Sharpe of about 1.72, given how much the 40 differ. The load signal's 1.34 is below that.
+
+| Strategy | Sharpe | Chance it is above 0 | Chance it is above 1.72 (deflated) |
+|---|---|---|---|
+| Lagged DART signal | -0.45 | 0.197 | <0.001 |
+| Same hour last week | -0.97 | 0.015 | <0.001 |
+| Load forecast change | 1.34 | >0.999 | 0.070 |
+| Ridge regression | 0.71 | 0.984 | 0.001 |
+| Lagged DART, filtered | -0.32 | 0.270 | <0.001 |
+| Same hour last week, filtered | -1.09 | 0.005 | <0.001 |
+| Load forecast change, filtered | 1.23 | >0.999 | 0.019 |
+| Ridge regression, filtered | 0.33 | 0.758 | 0.001 |
+
+- The usual bar is 0.95. These are the `prob_sharpe` and `deflated_sharpe` columns of `summary.csv`. The baselines were not picked
+  from the tries, so they only get the first one.
+- Do not read much into the first column. The load signal's daily profits have a skew of 21.6 and a kurtosis of 616 (a normal curve
+  has 0 and 3), mostly because of 24 December 2022. The formula rewards big wins, so one lucky day makes it look more certain.
+- The answer depends on how the tries are counted, but it stays under 0.95. Leaving out the four setups that never trade gives
+  0.044. If the bar is set only by the noise in one Sharpe ratio, not by how much the 40 differ, it is 1.17 and the load
+  signal gets 0.73.
+- This does not prove the load signal is worthless. It says that these 40 tries are not enough evidence that it works.
 
 ## How to run
 
@@ -288,7 +319,7 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
 - Four signals and one filter so far. What is planned next is in [docs/ROADMAP.md](docs/ROADMAP.md).
 - Same hour last week and load forecast change were added after I had seen earlier results on these years, including the
   loss in December 2022. Their 7 days, and the buy-when-load-rises direction, were fixed before they were run and nothing
-  was changed after. Every setup tried is in the trial log, but the results are not adjusted for the number of tries yet.
+  was changed after. Every setup tried is in the trial log, and the deflated Sharpe ratio counts all of them.
 - The trial log starts on 29 December 2026. The settings committed before that are the same ones, so their setups are in it, but
   anything run and not committed earlier would be missing. Ridge's five lambdas are not separate trials, because they were
   compared on forecast error and never on profit. They are in `fits.csv`.
@@ -299,8 +330,11 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
   run, and each cutoff comes from training days, but the idea itself comes from the test period. Only new data can test it fairly.
 - The load signal compares two forecasts. It does not measure how wrong a forecast turned out to be, and other traders
   can see the same public file.
-- The intervals cover luck in which days came up. They do not cover the 40 tries, a market that changes, or the choice of
+- The intervals cover luck in which days came up. They do not cover the 40 tries (the deflated Sharpe does), a market that changes, or the choice of
   thresholds, which stay as picked. The random baseline is one set of coin flips.
+- The deflated Sharpe formula assumes the days are independent and the tries are too. Neither is true: the load signal's profit
+  has a correlation of 0.24 from one day to the next, and the ten setups of one signal are close copies. It also only counts
+  the tries in the log.
 - The $0.25 slippage is a guess. The 2024 fee is used for every year, and other settlement charges and collateral are
   left out.
 - Every bid is assumed to clear and to have no effect on the price.

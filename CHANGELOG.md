@@ -4,6 +4,9 @@
 
 ### Added
 
+- Probabilistic and deflated Sharpe ratios in `summary.csv`, with the skew, kurtosis and number of logged tries behind them. After
+  40 tries, luck alone would be expected to give a best Sharpe of 1.72, so the load signal's 1.34 gets a deflated value of 0.07 and
+  no signal is significant.
 - 95% block-bootstrap intervals in `summary.csv` for Sharpe, net profit per MWh and the difference from each baseline. The load
   signal's Sharpe of 1.34 has an interval of 0.73 to 2.28. For every other signal the interval includes zero. The block length, number
   of resamples, level and seed are in a new `bootstrap` section of the config. ([#30])
