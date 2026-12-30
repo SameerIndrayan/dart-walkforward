@@ -6,7 +6,7 @@
 
 - Scores for the forward ledger. `scripts/score_ledger.R` writes the profit of each row to `data/forward_ledger_scores.csv` once its day is over and both prices are
   out, and leaves the ledger file alone. Rows without prices stay pending. The tear sheet has a last panel with the ledger start date, the scored and pending rows and the
-  profit per strategy. `scripts/nightly.sh` runs both steps, with a cron line in the README and a launchd file in `scripts/dart-ledger.plist`. The ledger still has no rows.
+  profit per strategy. `scripts/nightly.sh` runs both steps, with a cron line in the README and a launchd file in `scripts/dart-ledger.plist`. The ledger still has no rows. ([#39])
 - Forward ledger. `scripts/write_ledger.R` adds tomorrow's positions for every signal to `data/forward_ledger.csv` before the 5 a.m. bid deadline, and each row carries
   the hash of the row before it. `scripts/check_ledger.R` fails on an edited, removed or back-dated row, and CI runs it. It downloads only months from January
   2026 on, set in a new `ledger` section of the config. The ledger has no rows yet. ([#38])
