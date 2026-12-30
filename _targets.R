@@ -206,5 +206,19 @@ list(
     write_table(stack_runs(fitted_signal, "fits"), file.path(out_dir, "fits.csv")),
     format = "file"
   ),
-  tar_target(equity_file, plot_equity(daily, file.path(out_dir, "equity.png")), format = "file")
+  tar_target(equity_file, plot_equity(daily, file.path(out_dir, "equity.png")), format = "file"),
+  tar_target(tearsheet_template, "report/tearsheet.Rmd", format = "file"),
+  # one page with all of the above
+  tar_target(
+    tearsheet_file,
+    render_tearsheet(
+      tearsheet_template,
+      tearsheet_parts(
+        daily, folds, exposure_table, sweep_table, break_even_table, summary_table, trial_days, read_trial_log(trial_log),
+        execution_cfg$cost_per_mwh, data_cfg$holdout_start, data_cfg$source == "extract"
+      ),
+      file.path(out_dir, "tearsheet.html")
+    ),
+    format = "file"
+  )
 )

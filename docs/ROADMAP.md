@@ -25,12 +25,12 @@
 - cost sweep over the finished trades and the break-even cost of each strategy
 - profit by zone and hour with a heatmap, turnover, and results without the best and worst days
 - full 2021 to 2024 run of every signal, with its output files in git and a script that compares the README with them
+- one-page HTML tear sheet, built from the sample in CI and from the full data locally
 
 ## Next, in this order
 
-1. HTML tear sheet with a real screenshot.
-2. Forward ledger that records tomorrow's positions before prices are out.
-3. Open the 2025 holdout once, with everything else frozen, then release v1.0.0.
+1. Forward ledger that records tomorrow's positions before prices are out.
+2. Open the 2025 holdout once, with everything else frozen, then release v1.0.0.
 
 ## Rules that stay fixed
 

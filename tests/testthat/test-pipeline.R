@@ -2,7 +2,7 @@
 local_pipeline <- function(env = parent.frame()) {
   dir <- withr::local_tempdir(.local_envir = env)
   file.copy(repo_path("_targets.R"), dir)
-  file.copy(repo_path(c("R", "sql")), dir, recursive = TRUE)
+  file.copy(repo_path(c("R", "sql", "report")), dir, recursive = TRUE)
   dir.create(file.path(dir, "data", "raw"), recursive = TRUE)
   # targets looks for the script and store in the working folder
   withr::local_dir(dir, .local_envir = env)
@@ -105,7 +105,7 @@ load_signals <- c("forecast_change", "ridge")
 
 sweep_steps <- c("sweep_table", "sweep_file", "sweep_figure")
 exposure_steps <- c("exposure_table", "exposure_file", "exposure_figure", "turnover_table")
-report_steps <- c("daily", "daily_file", "concentration_file", exposure_steps, "interval_table", "deflated_table", "break_even_table", "summary_table", "summary_file", "equity_file", sweep_steps)
+report_steps <- c("daily", "daily_file", "concentration_file", exposure_steps, "interval_table", "deflated_table", "break_even_table", "summary_table", "summary_file", "equity_file", "tearsheet_file", sweep_steps)
 # the overfitting check reads the daily profit of every setup
 split_steps <- c("split_table", "splits_file", "overfit_file")
 
@@ -182,10 +182,10 @@ test_that("each other section only reaches its own steps", {
   expect_setequal(work(), report_steps)
   # new blocks only redo the intervals and the table they go in
   edit_config("bootstrap", "seed", 12L)
-  expect_setequal(work(), c("interval_table", "summary_table", "summary_file"))
+  expect_setequal(work(), c("interval_table", "summary_table", "summary_file", "tearsheet_file"))
   # more costs to try do not touch the trades or the summary
   edit_config("cost_sweep", "max_per_mwh", 3)
-  expect_setequal(work(), sweep_steps)
+  expect_setequal(work(), c(sweep_steps, "tearsheet_file"))
   # new blocks for the overfitting check stay inside it
   edit_config("overfit", "blocks", 6L)
   expect_setequal(work(), split_steps)
@@ -197,7 +197,7 @@ test_that("each other section only reaches its own steps", {
   ))
   # new cutoff choices keep the volatility and the unfiltered runs
   edit_config("volatility_filter", "cutoff_quantiles", c(0.8, 1))
-  refiltered <- c("volatility_window", paste0("filtered_backtest:", all_signals), paste0("trial_rows:", all_signals), paste0("trial_days:", all_signals), "trials_file", "trial_log", split_steps, "daily", "exposure_table", "deflated_table", "summary_table", "summary_file")
+  refiltered <- c("volatility_window", paste0("filtered_backtest:", all_signals), paste0("trial_rows:", all_signals), paste0("trial_days:", all_signals), "trials_file", "trial_log", split_steps, "daily", "exposure_table", "deflated_table", "summary_table", "summary_file", "tearsheet_file")
   # these made up prices are too calm for the filter so daily comes out the same and the intervals are skipped
   # the log still got longer so the deflated sharpe has more tries to pay for
   expect_setequal(work(), refiltered)
@@ -222,6 +222,9 @@ test_that("every signal reaches the results and editing one leaves the others al
   # with no cost left the profit per mwh is the break-even itself
   expect_equal(sweep[cost_per_mwh == 0, net_per_mwh], written$break_even_cost)
   expect_gt(file.size("output/raw/cost_sweep.png"), 0)
+  page <- paste(readLines("output/raw/tearsheet.html", encoding = "UTF-8"), collapse = "\n")
+  # the page has the same headline as the file
+  expect_match(page, money(written[strategy == "always_sell", net_pnl]), fixed = TRUE)
   days <- fread("output/raw/daily.csv")
   # the daily file has to add up to the headline too
   expect_equal(days[, sum(pnl), by = strategy]$V1, written$net_pnl)

@@ -4,6 +4,9 @@
 
 ### Added
 
+- One-page HTML tear sheet with the results table, equity, drawdown, zone and hour heatmap, cost curve and every logged setup, with training and
+  test periods marked. The pipeline writes it to `tearsheet.html` for the sample and the full study, and the full one is in
+  `docs/tearsheet.html`. Running the pipeline now needs pandoc. ([#36])
 - Output files of the full 2021 to 2024 run in `results/`, a table of all 40 setups in the README with the ones that failed, and
   `scripts/check_readme.R`, which fails when a number in the README results differs from those files. CI runs it. The pipeline also
   writes the profit of every day to `daily.csv`. ([#35])

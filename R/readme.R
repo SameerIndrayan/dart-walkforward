@@ -39,20 +39,32 @@ with_range <- function(x, low, high, show) paste0(show(x), " (", show(low), " to
 
 cents <- function(x) money(x, 2)
 
+# says what was fixed in one setup and what was picked
+setup_label <- function(threshold, cutoff) {
+  if (threshold == "Inf") return("Never trade")
+  if (threshold != "picked") return(paste("Fixed threshold", threshold))
+  if (cutoff == "none") return("Threshold picked in training")
+  if (cutoff == "picked") return("Picked threshold, picked cutoff")
+  paste0("Picked threshold, calmest ", percent(as.numeric(cutoff)))
+}
+
+# the word signal is dropped once a label gets longer
+table_names <- function(strategies) unname(sub(" signal, ", ", ", strategy_labels())[strategies])
+
+headline_table <- function(s) {
+  data.table::data.table(
+    Strategy = table_names(s$strategy), `MWh traded` = plain(s$mwh, 0), `Net P&L` = money(s$net_pnl),
+    `Net per MWh` = cents(s$net_per_mwh), Sharpe = plain(s$sharpe), `Max drawdown` = money(s$max_drawdown),
+    `95% daily shortfall` = money(s$es95), `Worst day` = money(s$worst_day), `Hit rate` = percent(s$hit_rate, 1)
+  )
+}
+
 # every setup in the log with its result and nothing left out
 trial_grid <- function(log) {
-  # one column per signal and the label says what was fixed
-  label <- function(threshold, cutoff) {
-    if (threshold == "Inf") return("Never trade")
-    if (threshold != "picked") return(paste("Fixed threshold", threshold))
-    if (cutoff == "none") return("Threshold picked in training")
-    if (cutoff == "picked") return("Picked threshold, picked cutoff")
-    paste0("Picked threshold, calmest ", percent(as.numeric(cutoff)))
-  }
   rows <- unique(log, by = "config_hash", fromLast = TRUE)
   # a corrected row sits at the end of the log but keeps its old place in the table
   rows <- rows[match(unique(log$config_hash), config_hash)]
-  rows <- rows[, .(setup = label(threshold, cutoff), cell = paste0(money(test_net_pnl), " (", plain(test_sharpe), ")")), by = .(signal, config_hash)]
+  rows <- rows[, .(setup = setup_label(threshold, cutoff), cell = paste0(money(test_net_pnl), " (", plain(test_sharpe), ")")), by = .(signal, config_hash)]
   # a setup logged under two settings would need two cells
   if (anyDuplicated(rows, by = c("signal", "setup"))) stop("one setup has several settings in the log and the table has room for one")
   out <- data.table::dcast(rows, factor(setup, levels = unique(setup)) ~ factor(signal, levels = unique(signal)), value.var = "cell")
@@ -97,10 +109,7 @@ readme_tables <- function(r) {
   winners <- r$overfit_winners[, .(splits = sum(splits), missed = sum(missed)), by = signal][order(-splits)]
   winners <- rbind(winners, winners[, .(signal = "all", splits = sum(splits), missed = sum(missed))])
   data <- list(
-    results = data.table::data.table(
-      name, plain(s$mwh, 0), money(s$net_pnl), cents(s$net_per_mwh), plain(s$sharpe), money(s$max_drawdown),
-      money(s$es95), money(s$worst_day), percent(s$hit_rate, 1)
-    ),
+    results = headline_table(s),
     intervals = data.table::data.table(
       name, with_range(s$sharpe, s$sharpe_low, s$sharpe_high, plain),
       with_range(s$net_per_mwh, s$net_per_mwh_low, s$net_per_mwh_high, cents)

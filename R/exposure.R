@@ -68,7 +68,7 @@ profit_concentration <- function(daily, counts = c(1L, 5L, 10L)) {
 # nyiso letters its zones a to k from the lake erie end to long island
 zone_order <- c("WEST", "GENESE", "CENTRL", "NORTH", "MHK VL", "CAPITL", "HUD VL", "MILLWD", "DUNWOD", "N.Y.C.", "LONGIL")
 
-plot_exposure <- function(exposure, path) {
+draw_exposure <- function(exposure) {
   labels <- strategy_labels()[names(signal_registry())]
   # filtered rows and baselines are in the csv and would need six more panels
   cells <- exposure[strategy %in% names(labels)]
@@ -77,7 +77,7 @@ plot_exposure <- function(exposure, path) {
   cells[, zone := factor(zone, levels = rev(union(zone_order, unique(zone))))]
   # same distance both ways so grey is always zero
   limit <- max(abs(cells$net_pnl), 1)
-  figure <- ggplot2::ggplot(cells, ggplot2::aes(hour_local, zone, fill = net_pnl)) +
+  ggplot2::ggplot(cells, ggplot2::aes(hour_local, zone, fill = net_pnl)) +
     ggplot2::geom_tile(colour = "white", linewidth = 0.4) +
     ggplot2::facet_wrap(~panel) +
     ggplot2::scale_fill_gradient2(
@@ -91,5 +91,6 @@ plot_exposure <- function(exposure, path) {
     ) +
     figure_theme() +
     ggplot2::theme(panel.grid = ggplot2::element_blank(), legend.key.width = ggplot2::unit(2.2, "cm"))
-  save_figure(figure, path, height = 6.5)
 }
+
+plot_exposure <- function(exposure, path) save_figure(draw_exposure(exposure), path, height = 6.5)

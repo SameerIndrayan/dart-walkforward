@@ -125,3 +125,9 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
   signal replaces it. `notes.csv` has the few numbers that need hourly trades or slow reruns. No NYISO price file is committed with them.
 - Publishing is its own script and not a pipeline step, so the sample run and the tests cannot overwrite the real results. It stops if the full run is out of date.
 - The README is checked and not generated, so the text stays readable. A number in the Results section that nothing checks is an error too.
+- The tear sheet is a pipeline step. All its tables and figures are made in `R/tearsheet.R` and the R Markdown file only places them. `targets` cannot
+  see which functions a template calls, so a changed figure would otherwise leave an old page behind.
+- The figures shade the first training window only. Later training windows overlap earlier test windows, so one figure shows all windows as bars.
+- The page gives every logged setup its own deflated Sharpe ratio. A setup from older settings has no daily profit in the run, so its cell says "none".
+- The page is static, with PNG figures inside the file and no scripts to load, so it opens offline. The full one is committed as `docs/tearsheet.html`, and a test compares its tables with `results/`.
+- The holdout is a row in the period table and is not shaded, because nothing from 2025 is loaded. The forward ledger panel waits until there is a ledger.
