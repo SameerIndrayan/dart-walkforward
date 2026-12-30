@@ -5,7 +5,7 @@
 ### Added
 
 - The README has a CI badge for the main branch, a diagram with every file in `R/`, a list of the command behind each number, and sections on what I learned and next steps.
-  Tests check the diagram, the command list and the links between files.
+  Tests check the diagram, the command list and the links between files. ([#41])
 - One run on the 2025 holdout, with the result in the README and on the tear sheet. The load forecast change signal, named in advance, lost $2,976 after costs with a Sharpe
   of -0.08. `scripts/unlock_holdout.R` records the time and a hash of the settings, and refuses to open the holdout again with other settings. `scripts/run_holdout.R` runs the year,
   and `rehearse` runs the same code on 2024 and compares it with the backtest. ([#40])
