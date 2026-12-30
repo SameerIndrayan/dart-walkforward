@@ -98,3 +98,14 @@ test_that("the run stops when forecast quality fails", {
   expect_error(require_forecast_quality(forecast_table("2024-06-01", 1)[-1], "WEST"), "forecast quality failed: missing_zone_hours 1")
   expect_error(require_forecast_quality(forecast_table("2024-06-01", 1)[0], "WEST"), "no forecast rows")
 })
+
+test_that("a file without its sixth day only passes a five day check", {
+  f <- forecast_table("2024-06-01", 3)
+  # the second file ends a day early like two files in 2025
+  short <- f[!(first_day == as.Date("2024-06-02") & delivery_date == as.Date("2024-06-07"))]
+  expect_error(require_forecast_quality(short, "WEST"), "missing_zone_hours 24")
+  five <- short[delivery_date < first_day + 5L]
+  expect_equal(nrow(require_forecast_quality(five, "WEST", 5L)), 3 * 5 * 24)
+  # a hole closer to the bid still stops the run
+  expect_error(require_forecast_quality(five[!(first_day == as.Date("2024-06-02") & hour_local == 7)], "WEST", 5L), "missing_zone_hours 5")
+})

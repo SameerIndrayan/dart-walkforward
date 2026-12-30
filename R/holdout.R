@@ -8,6 +8,9 @@ holdout_folds <- function(cfg, first_day, last_day) {
 # days nyiso posted day ahead prices for but not every real time price
 realtime_gaps <- function(prices) sort(unique(prices[is.na(rt), delivery_date]))
 
+# two 2025 files were posted without their sixth day and bids never look that far ahead
+holdout_forecast_days <- 5L
+
 # research months are already in data/raw and anything later needs the unlock
 fetch_holdout <- function(cfg, first_day, last_day, unlock_path, raw_dir = "data/raw", holdout_dir = "data/holdout", download = download_month) {
   # checked before the first download
@@ -24,11 +27,13 @@ fetch_holdout <- function(cfg, first_day, last_day, unlock_path, raw_dir = "data
   zones <- cfg$data$zones
   prices <- data.table::rbindlist(Map(read_price_month, files$dam, files$rt, MoreArgs = list(zones = zones)))
   forecasts <- data.table::rbindlist(lapply(files$forecast, read_forecast_zip, zones = zones))
+  # cut from every file so all of them get the same check
+  forecasts <- forecasts[delivery_date < first_day + holdout_forecast_days]
   list(
     # a gap blanks the day for every zone and a missing day ahead price still stops the run
     prices = check_live_prices(prices, zones, realtime_gaps(prices)),
     # the last files reach a few days past the end
-    forecasts = drop_holdout(require_forecast_quality(forecasts, zones), as.Date(last_day) + 1L),
+    forecasts = drop_holdout(require_forecast_quality(forecasts, zones, holdout_forecast_days), as.Date(last_day) + 1L),
     files = unlist(files, use.names = FALSE)
   )
 }
