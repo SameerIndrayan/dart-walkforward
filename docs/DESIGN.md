@@ -130,4 +130,6 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - The figures shade the first training window only. Later training windows overlap earlier test windows, so one figure shows all windows as bars.
 - The page gives every logged setup its own deflated Sharpe ratio. A setup from older settings has no daily profit in the run, so its cell says "none".
 - The page is static, with PNG figures inside the file and no scripts to load, so it opens offline. The full one is committed as `docs/tearsheet.html`, and a test compares its tables with `results/`.
+- The README picture is taken with a local Chrome and is not a pipeline step, so the study itself does not need a browser. The same page can give a
+  slightly different picture on another computer because of its fonts, so the test compares checksums of the committed files and not a new capture.
 - The holdout is a row in the period table and is not shaded, because nothing from 2025 is loaded. The forward ledger panel waits until there is a ledger.

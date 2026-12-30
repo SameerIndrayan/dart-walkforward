@@ -44,11 +44,16 @@ jobs:
           head -n 11 output/extract/concentration.csv
           test -s output/extract/exposure.png
           test -s output/extract/tearsheet.html
-      # download it from the run page to look at it
+      # chrome is already on the github machines
+      - name: Take a picture of the sample tear sheet
+        run: Rscript scripts/screenshot.R output/extract/tearsheet.html output/extract/tearsheet.png
+      # download both from the run page to look at them
       - uses: actions/upload-artifact@v4
         with:
           name: sample-tearsheet
-          path: output/extract/tearsheet.html
+          path: |
+            output/extract/tearsheet.html
+            output/extract/tearsheet.png
       - name: Check that a second run has nothing to do
         env:
           DART_CONFIG: config-extract.yml

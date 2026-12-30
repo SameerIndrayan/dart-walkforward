@@ -646,6 +646,14 @@ you could not tell skill from the best of 40 tries.
 **What it cannot tell you.** The page shows the same files as the README, so it is not a second check of the backtest. The sample version covers
 15 test days and says so at the top.
 
+**The picture in the README.** `scripts/screenshot.R` opens the page in Chrome without a window, twice. The first time it asks how far down the
+Drawdown heading is. The second time it saves a picture of exactly that height, so no figure is cut in half. The test page in
+`tests/testthat/test-screenshot.R` has a block of 300 pixels, a heading of 40 and a block of 1200.6. The next heading starts at 1540.6, so the
+picture must be 1540 pixels high.
+
+A picture can go out of date without anyone noticing, because no test can read the numbers in it. So the script also saves a checksum of the page it
+opened, which is a short code that changes when the file changes. If the page is replaced and the picture is not, the codes differ and a test fails.
+
 ## Clock changes
 
 One day in March has 23 hours and one in November has 25, with 1 a.m. twice. The code builds the list of hours that
