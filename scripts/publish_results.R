@@ -16,6 +16,7 @@ copied <- setdiff(result_files(), c("overfit_winners", "notes"))
 stopifnot(file.copy(file.path(from, paste0(copied, ".csv")), "results", overwrite = TRUE))
 figures <- c("equity.png", "cost_sweep.png", "exposure.png")
 stopifnot(file.copy(file.path(from, figures), "docs/img", overwrite = TRUE))
+stopifnot(file.copy(file.path(from, "tearsheet.html"), "docs/tearsheet.html", overwrite = TRUE))
 
 daily <- read_step("daily")
 trial_days <- read_step("trial_days")
@@ -100,4 +101,4 @@ notes <- c(
   late_forecast_files = uniqueN(bids[first_day < delivery_date - 1L, delivery_date])
 )
 write_table(data.table(name = names(notes), value = notes), "results/notes.csv")
-cat("wrote", length(result_files()), "files to results and", length(figures), "figures to docs/img\n")
+cat("wrote", length(result_files()), "files to results and", length(figures), "figures to docs/img and the tear sheet to docs\n")

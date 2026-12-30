@@ -1,0 +1,114 @@
+---
+title: "Walk-forward tear sheet: day-ahead against real-time power prices in New York"
+lang: en
+output:
+  html_document:
+    self_contained: true
+    theme: null
+    highlight: null
+    mathjax: null
+---
+
+```{css, echo=FALSE}
+:root { color-scheme: light; }
+body { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; background: #fff; color: #222; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+h1 { font-size: 1.6em; line-height: 1.25; }
+h2 { font-size: 1.2em; margin-top: 2em; border-top: 1px solid #ddd; padding-top: 1em; }
+p { max-width: 75ch; }
+p:has(img) { max-width: none; }
+img { max-width: 100%; height: auto; }
+.wide { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 0.82em; font-variant-numeric: tabular-nums; }
+th, td { padding: 4px 9px; border-bottom: 1px solid #e4e4e4; white-space: nowrap; }
+th { border-bottom: 2px solid #999; vertical-align: bottom; white-space: normal; }
+.sample { border-left: 4px solid #b00; padding: 4px 12px; background: #f7f7f7; }
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, fig.width = 10, fig.height = 5, dpi = 110)
+# text columns to the left and numbers to the right
+show_table <- function(table, text_columns) {
+  align <- ifelse(names(table) %in% text_columns, "l", "r")
+  knitr::kable(table, format = "html", align = align)
+}
+```
+
+Out of sample, `r parts$span`, after a cost of `r parts$cost` per MWh. All prices are real NYISO prices.
+
+```{r sample-note, results="asis", eval=parts$is_sample}
+cat('<p class="sample">This page was built from the small committed sample. It shows that the code runs. It has too few test days to say anything about the signals.</p>')
+```
+
+## Result
+
+`r parts$verdict`
+
+::: wide
+```{r headline}
+show_table(parts$headline, "Strategy")
+```
+:::
+
+"Filtered" rows skip hours after wild price gaps. The interval is a block bootstrap of the test days. "None" means there is no
+value: a strategy that did not trade enough, or a baseline, which was not picked from the tries and needs no correction.
+
+## Training and test periods
+
+Every threshold is picked on a training window and used only on the test window that comes after it. The days in between are skipped,
+so no price used in training was still unpublished when the first test bid was due. The test windows do not overlap. A day can be a test day first and a
+training day for a later window.
+
+::: wide
+```{r periods}
+show_table(parts$periods, c("Period", "From", "To"))
+```
+:::
+
+```{r windows, fig.alt="One bar per walk-forward window, with training days in light grey and the test days after them in dark grey"}
+parts$windows
+```
+
+## Equity by signal
+
+The grey area is the first training window with the skipped days after it. No result exists there. Everything right of the dashed line is a test day.
+
+```{r equity, fig.alt="Cumulative net profit of each signal without and with the volatility filter, next to both baselines, with the first training window shaded"}
+parts$equity
+```
+
+## Drawdown
+
+How far each signal is below its own highest total so far. The baselines are left out of the figure. Their largest drawdowns are in the first
+table.
+
+```{r drawdown, fig.alt="Drawdown of each signal without and with the volatility filter, with the first training window shaded"}
+parts$drawdown
+```
+
+## Profit by zone and hour
+
+Test days only. Each square is one zone and one hour of the day, without the filter.
+
+```{r heatmap, fig.height=6.5, fig.alt="Heatmaps of net profit by zone and hour of the day for each signal"}
+parts$heatmap
+```
+
+## Cost curve
+
+Test days only. The trades stay the same and only the cost changes.
+
+```{r costs, fig.alt="Sharpe ratio of each signal at different costs per MWh, with a dot where it breaks even"}
+parts$costs
+```
+
+## Every setup tried
+
+`r nrow(parts$trials)` setups are in the trial log for these test days, also the ones that failed. The training Sharpe is the average over the
+training windows. The others are from the test days. The deflated Sharpe is the chance that the true Sharpe is above what luck would
+give the best of all these setups.
+
+::: wide
+```{r trials}
+show_table(parts$trials, c("Signal", "Setup", "Config hash"))
+```
+:::
