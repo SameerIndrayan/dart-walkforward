@@ -24,6 +24,7 @@
 - probability of backtest overfitting from the daily profits of every logged setup
 - cost sweep over the finished trades and the break-even cost of each strategy
 - profit by zone and hour with a heatmap, turnover, and results without the best and worst days
+- full 2021 to 2024 run of every signal, with its output files in git and a script that compares the README with them
 
 ## Next, in this order
 
