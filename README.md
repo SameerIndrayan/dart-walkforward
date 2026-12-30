@@ -99,6 +99,13 @@ flowchart LR
   Q --> Z[overfit.csv, overfit_splits.csv]
   H --> I[summary.csv, trials.csv, equity.png]
   K --> J[fits.csv]
+  I --> AC[results folder in git]
+  AB --> AC
+  U --> AC
+  Z --> AC
+  J --> AC
+  T --> AD[README check, fails on a difference]
+  AC --> AD
   F -->|every fixed threshold| T[trial_log.csv, append only]
   W -->|every fixed cutoff| T
 ```
@@ -132,9 +139,11 @@ that and take about 4 and 10 seconds more.
 
 ## Results
 
-Out of sample, 2 July 2021 to 31 December 2024 (1,279 days, 43 test windows), after costs. Produced by
-`Rscript -e 'targets::tar_make()'`, which writes `output/raw/summary.csv`.
+Every declared signal is here, also the ones that lost money. Out of sample, 2 July 2021 to 31 December 2024 (1,279 days, 43 test windows), after costs. Produced by
+`Rscript -e 'targets::tar_make()'` on the real NYISO files. The output files behind this page are committed in [`results/`](results), and
+`Rscript scripts/check_readme.R` fails if a number in this section differs from them.
 
+<!-- table: results -->
 | Strategy | MWh traded | Net P&L | Net per MWh | Sharpe | Max drawdown | 95% daily shortfall | Worst day | Hit rate |
 |---|---|---|---|---|---|---|---|---|
 | Lagged DART signal | 116,431 | -$44,045 | -$0.38 | -0.45 | $112,503 | $3,263 | -$17,555 | 45.4% |
@@ -153,6 +162,7 @@ Out of sample, 2 July 2021 to 31 December 2024 (1,279 days, 43 test windows), af
 **How much could be luck?** The brackets are 95% block-bootstrap intervals. They are in `summary.csv` next to each number, in the
 columns ending in `_low` and `_high`.
 
+<!-- table: intervals -->
 | Strategy | Sharpe | Net per MWh |
 |---|---|---|
 | Lagged DART signal | -0.45 (-2.06 to 1.39) | -$0.38 (-$2.10 to $1.09) |
@@ -168,6 +178,7 @@ columns ending in `_low` and `_high`.
 
 The next table is the strategy minus the baseline. An interval that includes zero means the gap could be luck.
 
+<!-- table: differences -->
 | Strategy | Sharpe minus always sell | Sharpe minus random | Net per MWh minus always sell | Net per MWh minus random |
 |---|---|---|---|---|
 | Lagged DART signal | 0.01 (-1.56 to 1.77) | 1.92 (-1.02 to 5.59) | $0.13 (-$1.30 to $1.48) | -$0.06 (-$1.91 to $1.47) |
@@ -192,6 +203,7 @@ The next table is the strategy minus the baseline. An interval that includes zer
 
 **The load forecast signal made money, but nearly all of it in 2022.** The total looks good and I would not trust it yet:
 
+<!-- table: load_years -->
 | Year | MWh traded | Net P&L | Sharpe |
 |---|---|---|---|
 | 2021 (from 2 July) | 41,657 | $4,621 | 0.33 |
@@ -200,7 +212,7 @@ The next table is the strategy minus the baseline. An interval that includes zer
 | 2024 | 16,513 | -$3,923 | -0.35 |
 
 - One day, 24 December 2022, made $130,665, a third of the total. That was the winter storm. The load forecast was 12%
-  above the week before, so the signal bought day-ahead at an average of $191, and real-time prices averaged $752.
+  above the week before, so the signal bought day-ahead at an average of $195, and real-time prices averaged $749.
 - Without its best 20 days out of 1,279 it makes $6,477. Dropping only good days is a harsh test. Without the best 10 and
   the worst 10 it still makes $166,874.
 - It made money in 19 of 42 months and on 50.9% of the days it traded. 18 of its
@@ -208,6 +220,7 @@ The next table is the strategy minus the baseline. An interval that includes zer
 
 **Combining features beat the average of past gaps, but not the load signal alone, and two days made most of the profit.**
 
+<!-- table: ridge_years -->
 | Year | MWh traded | Ridge net P&L | Sharpe |
 |---|---|---|---|
 | 2021 (from 2 July) | 5,531 | -$12,991 | -2.28 |
@@ -231,6 +244,7 @@ it out. Same hour last week lost $0.62 per MWh even before costs.
 - The thresholds chosen in training looked good on the training days and not after. The first number is what I would
   have reported without walk-forward testing:
 
+  <!-- table: training -->
   | Signal | Average training Sharpe | Out-of-sample Sharpe | Windows that chose not to trade |
   |---|---|---|---|
   | Lagged DART | 1.04 | -0.45 | 14 of 43 |
@@ -251,6 +265,7 @@ it out. Same hour last week lost $0.62 per MWh even before costs.
 **The volatility filter helped one signal and hurt three.** It was built because of the December 2022 loss, so its effect
 on that month is not evidence that it works.
 
+<!-- table: filter -->
 | Signal | Windows with a cutoff | MWh removed | Net P&L of the removed trades |
 |---|---|---|---|
 | Lagged DART | 23 of 43 | 29,608 | -$23,300 |
@@ -271,6 +286,7 @@ on that month is not evidence that it works.
 $0.25 of the $0.3833 cost is a guess, so here are the same trades charged other costs. The break-even is the cost per MWh at which net
 profit is zero. The last column takes off the $0.1333 fee, so it is the slippage a strategy could bear.
 
+<!-- table: costs -->
 | Strategy | Break-even cost | Net P&L at $0 | Net P&L at $1 | Net P&L at $2 | Break-even slippage |
 |---|---|---|---|---|---|
 | Lagged DART signal | $0.01 | $583 | -$115,848 | -$232,279 | -$0.13 |
@@ -296,7 +312,7 @@ profit is zero. The last column takes off the $0.1333 fee, so it is the slippage
   for ridge.
 - The trades are frozen. With another cost, training might have picked other thresholds, so this is not the result of a new
   backtest. No cost was picked from the sweep, so it adds no setups to the trial log.
-- `summary.csv` has the `break_even_cost` and `break_even_slippage` columns. Every cost in steps of $0.05 is in `output/raw/cost_sweep.csv`.
+- `summary.csv` has the `break_even_cost` and `break_even_slippage` columns. Every cost in steps of $0.05 is in `results/cost_sweep.csv`.
 
 ### Where the profit comes from
 
@@ -310,12 +326,13 @@ squares of a strategy add up to its net P&L in the results table, and a test che
 - Six hours, the ones starting at 6, 7, 8, 17, 18 and 19, made $201,203 of its $392,697 (51%) with 25% of its MWh. The six zones from Capital
   to Long Island made 77% with 56% of the MWh. West made $5,813.
 - One day shows up here too. The hour starting at 8 made $50,821, and $23,808 without 24 December 2022.
-- Lagged DART loses in the six zones from Capital to Long Island and makes $30,015 in the other five. I did not drop zones after
+- Lagged DART loses in the six zones from Capital to Long Island and makes $30,016 in the other five. I did not drop zones after
   seeing this, because that would be picking on the test days.
 
 **Turnover.** Each position is closed at the real-time price on the same day, so nothing is carried over and turnover is just how much was traded.
 The limit is 264 MWh a day (1 MW in 11 zones for 24 hours).
 
+<!-- table: turnover -->
 | Strategy | MWh per day | Share of the limit | Day-ahead value traded | Net P&L / value |
 |---|---|---|---|---|
 | Lagged DART signal | 91.0 | 34% | $5,696,760 | -0.77% |
@@ -331,6 +348,7 @@ The limit is 264 MWh a day (1 MW in 11 zones for 24 hours).
 
 **Without the best and worst days.** Net P&L after dropping whole days. Each strategy drops its own.
 
+<!-- table: dropped_days -->
 | Strategy | All days | No best 1 | No best 5 | No best 10 | No worst 1 | No worst 5 | No worst 10 | No best 10 or worst 10 |
 |---|---|---|---|---|---|---|---|---|
 | Lagged DART signal | -$44,045 | -$58,904 | -$97,901 | -$128,460 | -$26,490 | $25,815 | $57,772 | -$26,643 |
@@ -351,7 +369,7 @@ The limit is 264 MWh a day (1 MW in 11 zones for 24 hours).
 - With ten days off each end the load signal's Sharpe goes up, from 1.34 to 1.75. The big days add more swing than profit. This does not make the
   signal better, because nobody knows in advance which days to skip.
 - `exposure.csv` has every strategy, zone and hour with MWh sold and bought. `concentration.csv` also has the 1 and 5 day rows for both ends, net per
-  MWh and Sharpe. The turnover columns are in `summary.csv`. All are in `output/raw/`.
+  MWh and Sharpe. The turnover columns are in `summary.csv`. All are in `results/`.
 
 ### 40 setups were tried
 
@@ -366,6 +384,22 @@ Sharpe, out-of-sample results and a hash of the setup. Each signal has ten:
 | picked threshold with one fixed cutoff share in every window (50%, 75%, 90%) | 3 |
 | picked threshold and picked cutoff (the filtered row in the results table) | 1 |
 
+All 40 are below, also the ones that failed. Each cell is the out-of-sample net P&L after costs, with the Sharpe ratio in brackets:
+
+<!-- table: trials -->
+| Setup | Lagged DART | Same hour last week | Load forecast change | Ridge regression |
+|---|---|---|---|---|
+| Fixed threshold 0 | -$1,181 (-0.01) | -$309,937 (-1.04) | $372,164 (1.07) | $24,163 (0.07) |
+| Fixed threshold 1 | $9,080 (0.07) | -$299,113 (-1.01) | $379,257 (1.10) | $135,914 (0.41) |
+| Fixed threshold 2 | $2,356 (0.02) | -$289,507 (-0.98) | $389,247 (1.15) | $166,755 (0.60) |
+| Fixed threshold 5 | -$35,543 (-0.37) | -$257,321 (-0.90) | $356,292 (1.18) | $78,511 (0.79) |
+| Never trade | $0 (0.00) | $0 (0.00) | $0 (0.00) | $0 (0.00) |
+| Threshold picked in training | -$44,045 (-0.45) | -$72,124 (-0.97) | $392,697 (1.34) | $235,527 (0.71) |
+| Picked threshold, calmest 50% | -$6,267 (-0.27) | -$25,430 (-1.67) | $20,466 (0.43) | -$18,725 (-0.39) |
+| Picked threshold, calmest 75% | $15,061 (0.34) | -$27,895 (-0.95) | $118,955 (1.13) | $25,530 (0.29) |
+| Picked threshold, calmest 90% | $17,728 (0.26) | -$35,172 (-0.73) | $232,170 (1.14) | $102,788 (0.63) |
+| Picked threshold, picked cutoff | -$20,745 (-0.32) | -$75,405 (-1.09) | $345,333 (1.23) | $47,441 (0.33) |
+
 - 36 of the 40 ever trade, and 21 of those made money. The four "never trade" rows are all the same empty book.
 - The best out-of-sample Sharpe of the 40 is the unfiltered load signal at 1.34. That is the number most likely to be
   flattered by luck.
@@ -375,6 +409,7 @@ Sharpe, out-of-sample results and a hash of the setup. Each signal has ten:
 **After correcting for the 40 tries, no signal is significant.** If none of the 40 setups had any skill, the best one would still
 be expected to show a Sharpe of about 1.72, given how much the 40 differ. The load signal's 1.34 is below that.
 
+<!-- table: deflated -->
 | Strategy | Sharpe | Chance it is above 0 | Chance it is above 1.72 (deflated) |
 |---|---|---|---|
 | Lagged DART signal | -0.45 | 0.197 | <0.001 |
@@ -399,6 +434,7 @@ be expected to show a Sharpe of about 1.72, given how much the 40 differ. The lo
 splits it ranks at or below the median setup on the other half. Picking from pure noise gives about 0.50, and 0 would mean the
 winner always holds up.
 
+<!-- table: winners -->
 | Best setup in the picking half comes from | Splits | At or below the median in the other half |
 |---|---|---|
 | Load forecast change | 10,388 | 1,330 (13%) |
@@ -416,7 +452,7 @@ winner always holds up.
   and 0.16.
 - This does not contradict the deflated Sharpe ratio. That one asks if the best Sharpe is more than luck. This one only asks if the
   best setup beats the middle of my own 40, and many of those lose money.
-- The summary is in `output/raw/overfit.csv`, and `overfit_splits.csv` has every split with its winner's hash.
+- The summary is in `results/overfit.csv`, and `output/raw/overfit_splits.csv` has every split with its winner's hash.
 
 ## How to run
 
@@ -437,6 +473,14 @@ Run the full study. This downloads 144 monthly files from NYISO the first time (
 
 ```sh
 Rscript -e 'targets::tar_make()'
+```
+
+After a full run, copy its files to `results/` and its figures to `docs/img/`, then compare the README with them. The second command needs no
+download and CI runs it on every push:
+
+```sh
+Rscript scripts/publish_results.R
+Rscript scripts/check_readme.R
 ```
 
 The sample is only there to show that the code runs. Its 15 test days say nothing about the signals.
@@ -469,6 +513,8 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
   left out.
 - Every bid is assumed to clear and to have no effect on the price.
 - The 11 zones move together, so this is much less than 11 independent bets.
+- The README check compares text with files. It cannot tell if the files are right, and numbers that are settings are on a list in
+  `R/readme_facts.R` and only checked by eye. The numbers in the other docs are not checked.
 - The zone and hour totals and the dropped days are chosen by looking at the test results. They describe what happened and are not rules to trade on.
 - Prices are the ones NYISO posts today. If an old price was corrected later, the backtest sees the corrected one.
 
