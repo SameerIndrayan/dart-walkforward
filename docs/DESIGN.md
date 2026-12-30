@@ -115,3 +115,9 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - Cost is linear in MWh, so the break-even is one division and not a search. It can be negative, and it is empty when nothing traded.
 - The sweep runs over the total cost, because the profit only depends on the sum of fee and slippage. `break_even_slippage` takes the fee off.
 - The sweep table has the baselines but the figure does not. They trade every hour, so at $4 the random one has a Sharpe of -29.
+- The zone and hour table and the daily table are built from the same positions (`strategy_books`), so their totals must agree. A test checks it.
+- Both 1 a.m. hours of the November day count in hour 1, so the heatmap always has 24 columns.
+- Turnover is MWh traded, because a virtual position never lasts more than its own hour. It is also shown as a share of the 1 MW limit
+  and as day-ahead dollars, with absolute prices because prices can be negative.
+- Dropped days are removed and not set to zero, so the Sharpe uses only the days that are left. If the study has too few days to drop, the cells are empty.
+- The heatmap uses one color scale for the four signals, centered on zero. Filtered rows and baselines are only in `exposure.csv`.
