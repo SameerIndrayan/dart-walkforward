@@ -25,10 +25,10 @@ month_is_settled <- function(path, month) {
   is_valid_zip(path) && file.mtime(path) >= as.POSIXct(paste(next_month + 2L, "00:00:00"), tz = market_tz)
 }
 
-download_live_months <- function(feed, months, live_dir) {
+download_live_months <- function(feed, months, live_dir, refresh = FALSE) {
   vapply(as.character(months), function(month) {
     settled <- month_is_settled(file.path(live_dir, feed_file_name(feed, month)), month)
-    download_month(feed, month, live_dir, refresh = !settled)
+    download_month(feed, month, live_dir, refresh = refresh || !settled)
   }, character(1), USE.NAMES = FALSE)
 }
 

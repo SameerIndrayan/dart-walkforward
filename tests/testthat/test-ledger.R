@@ -1,13 +1,3 @@
-ny_time <- function(text) as.POSIXct(text, tz = market_tz)
-
-# two made up zones with three hours each
-toy_positions <- function(day) {
-  data.table(
-    delivery_date = as.Date(day), strategy = "toy", zone = c("WEST", "NORTH"), position_mw = "1",
-    positions = c("S.B", "..."), threshold = "2", cutoff = "none", settings_hash = "abc"
-  )
-}
-
 # three days in a row written at 1:15 each night
 local_ledger <- function(env = parent.frame()) {
   path <- file.path(withr::local_tempdir(.local_envir = env), "ledger.csv")
