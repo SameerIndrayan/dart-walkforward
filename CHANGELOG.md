@@ -4,6 +4,9 @@
 
 ### Added
 
+- One run on the 2025 holdout, with the result in the README and on the tear sheet. The load forecast change signal, named in advance, lost $2,976 after costs with a Sharpe
+  of -0.08. `scripts/unlock_holdout.R` records the time and a hash of the settings, and refuses to open the holdout again with other settings. `scripts/run_holdout.R` runs the year,
+  and `rehearse` runs the same code on 2024 and compares it with the backtest.
 - Scores for the forward ledger. `scripts/score_ledger.R` writes the profit of each row to `data/forward_ledger_scores.csv` once its day is over and both prices are
   out, and leaves the ledger file alone. Rows without prices stay pending. The tear sheet has a last panel with the ledger start date, the scored and pending rows and the
   profit per strategy. `scripts/nightly.sh` runs both steps, with a cron line in the README and a launchd file in `scripts/dart-ledger.plist`. The ledger still has no rows. ([#39])
