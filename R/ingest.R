@@ -27,10 +27,10 @@ is_valid_zip <- function(path) {
   file.exists(path) && identical(readBin(path, "raw", 2L), charToRaw("PK"))
 }
 
-download_month <- function(feed, month, raw_dir, attempts = 3L) {
+download_month <- function(feed, month, raw_dir, attempts = 3L, refresh = FALSE) {
   dest <- file.path(raw_dir, feed_file_name(feed, month))
-  # cached files are never fetched twice
-  if (is_valid_zip(dest)) return(dest)
+  # cached files are never fetched twice unless a running month asks for it
+  if (!refresh && is_valid_zip(dest)) return(dest)
   dir.create(raw_dir, recursive = TRUE, showWarnings = FALSE)
   # write to a temp name so a killed download cant look finished
   part <- paste0(dest, ".part")

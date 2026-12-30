@@ -1,6 +1,7 @@
 .tools/
 .jobmax_issues.json
 data/raw/
+data/live/
 _targets/
 output/
 renv/library/

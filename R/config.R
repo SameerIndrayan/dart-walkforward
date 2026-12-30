@@ -20,6 +20,11 @@ read_config <- function(path) {
   sweep <- cfg$cost_sweep
   if (is.null(sweep$max_per_mwh) || is.null(sweep$step_per_mwh)) stop("cost_sweep needs max_per_mwh and step_per_mwh")
   if (sweep$step_per_mwh <= 0 || sweep$step_per_mwh > sweep$max_per_mwh) stop("cost_sweep step must be above 0 and no more than the max")
+  live <- cfg$ledger$first_month
+  # the holdout is one whole year and the ledger has to start after it
+  if (!is.null(live) && as.Date(live) < seq(as.Date(cfg$data$holdout_start), by = "year", length.out = 2)[2]) {
+    stop("ledger reaches into the holdout period")
+  }
   cfg$execution$cost_per_mwh <- cfg$execution$fee_per_mwh + cfg$execution$slippage_per_mwh
   cfg
 }
