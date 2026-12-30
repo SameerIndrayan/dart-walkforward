@@ -325,6 +325,8 @@ committed in `results/`, and `scripts/check_readme.R` works every number out aga
   `table results, Load forecast change, Sharpe: readme says 1.43 and the files say 1.34`.
 - **Sentences.** `R/readme_facts.R` has each sentence with a gap where the number goes. The gap is filled from the files and the
   result has to be in the README word for word.
+  There is one function per part of the results, such as `ridge_facts` or `cost_facts`, in the order of the README. The lookups they share, like the profit of a
+  strategy over some days, are in `R/readme_lookups.R` and are tested on five made-up days that can be added up by hand.
 - **Leftovers.** Everything that was checked is taken out of the Results section. If a number is still there, nothing checked it and
   the script fails. Dates and settings, like the 14 day block, are on a short list of exceptions.
 - **Claims without a number.** "Only the load signal has intervals above zero" is tested as a yes or no.

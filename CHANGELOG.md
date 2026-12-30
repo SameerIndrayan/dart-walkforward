@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Refactor the most tangled module ([#47]).
+
 ### Fixed
 
 - The quality check took its first and last day from the files, so a month that was cut off at either end passed. The run now stops when a price day or a forecast file is

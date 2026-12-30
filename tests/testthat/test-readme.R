@@ -102,6 +102,16 @@ test_that("the real readme agrees with the committed results", {
 
 real_holdout <- function() read_holdout(repo_path("data", "holdout_unlock.csv"), repo_path("results"))
 
+test_that("no sentence is lost or written twice", {
+  # the readme check cannot miss a sentence that is no longer asked for outside the results
+  facts <- readme_facts(real_results())
+  expect_length(facts, 78)
+  expect_equal(anyDuplicated(facts), 0)
+  expect_false(anyNA(facts))
+  expect_null(names(facts))
+  expect_length(learned_facts(real_results(), real_holdout(), "forecast_change"), 5)
+})
+
 test_that("the holdout section agrees with the one run on 2025", {
   held <- real_holdout()
   results <- real_results()
