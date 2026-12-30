@@ -1,5 +1,7 @@
 # dart-walkforward
 
+[![ci](https://github.com/SameerIndrayan/dart-walkforward/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SameerIndrayan/dart-walkforward/actions/workflows/ci.yml?query=branch%3Amain)
+
 A walk-forward backtest of four simple trading signals on the New York power market, written in R. It uses real NYISO prices,
 charges costs on every trade, and only lets each decision see prices and forecasts that were already published.
 
@@ -36,7 +38,6 @@ enough to make money after costs. Two things make it easy to fool yourself:
    - **Load forecast change**: how many percent the load forecast for this hour is above or below the forecast for the
      same hour on day D-7. Each is the forecast known when that day's bid was due. If load is going up, buy day-ahead,
      because a demand surprise should push the real-time price up. If it is going down, sell.
-
    - **Ridge regression**: a linear model that combines ten inputs: three past gaps, two load forecast changes, the hour and
      weekend or not. It predicts the gap in dollars, and it is fitted again for every test window.
 
@@ -61,7 +62,6 @@ enough to make money after costs. Two things make it easy to fool yourself:
     and see where it ranks on the other 8. Do this for all 12,870 ways to split the blocks.
 11. Keep the same trades, charge them other costs from $0 to $4 per MWh, and work out the cost where net profit is zero.
 12. Add up profit by zone and hour, measure turnover, and take out the best and worst 1, 5 and 10 days to see how much is left.
-
 13. Put it all on one HTML page: equity, drawdown, the zone and hour heatmap, the cost curve and every setup tried, with the training and test
     days marked.
 
@@ -75,74 +75,122 @@ enough to make money after costs. Two things make it easy to fool yourself:
 ## Architecture
 
 ```mermaid
-flowchart LR
-  A[NYISO monthly zips] --> B[ingest]
-  X[committed sample] --> D
-  B --> C[prices parser]
-  C --> D[quality check]
-  A --> L[forecast parser]
-  X --> L
-  L --> M[forecast quality check]
-  M -->|DuckDB as-of join| N[forecast known at bid time]
-  D -->|zone-hours to bid on| N
-  D -->|DuckDB SQL| E[point-in-time signals]
-  R[signal registry] --> E
-  N -->|load signal and ridge| E
-  E --> F[walk-forward folds]
-  E -->|ridge inputs| K[ridge fit in each fold]
-  K --> F
-  D -->|DuckDB SQL| V[recent volatility]
-  F --> G[execution and costs]
-  F -->|chosen thresholds| W[volatility filter, cutoff from training days]
-  V --> W
-  W --> G
-  G --> H[risk summary]
-  G --> Y[block bootstrap intervals]
-  Y --> H
-  G --> O[deflated Sharpe]
-  T --> O
-  O --> H
-  G --> S[cost sweep and break-even]
-  S --> H
-  S --> U[cost_sweep.csv, cost_sweep.png]
-  G --> AA[profit by zone and hour, best and worst days]
-  AA -->|turnover| H
-  AA --> AB[exposure.csv, exposure.png, concentration.csv]
-  F -->|daily profit of every setup| Q[overfitting check, all splits of 16 blocks]
-  W --> Q
-  T --> Q
-  Q --> Z[overfit.csv, overfit_splits.csv]
-  H --> I[summary.csv, trials.csv, equity.png]
-  K --> J[fits.csv]
-  I --> AC[results folder in git]
-  H --> AE[tearsheet.html]
-  F -->|training and test days| AE
-  S --> AE
-  AA --> AE
-  T --> AE
-  AB --> AC
-  U --> AC
-  Z --> AC
-  J --> AC
-  T --> AD[README check, fails on a difference]
-  AC --> AD
-  F -->|every fixed threshold| T[trial_log.csv, append only]
-  W -->|every fixed cutoff| T
-  AJ[tagged settings] --> AK[unlock record with time and settings hash]
-  AL[NYISO zips, 2025] --> AM[same signals and windows, run once]
-  AK --> AM
-  AM --> AN[holdout_summary.csv]
-  AN --> AD
-  AN --> AE
-  AF[NYISO zips, 2026 and later] --> AG[same signals for tomorrow only]
-  AG --> AH[forward_ledger.csv, hash chain]
-  AH -->|once both prices are out| AI[forward_ledger_scores.csv]
-  AH --> AE
-  AI --> AE
+flowchart TB
+  config[config.R<br>reads and checks config.yml]
+  subgraph ingest
+    download[ingest.R<br>monthly zips and checksums]
+    prices[prices.R<br>hourly prices by zone]
+    forecasts[forecasts.R<br>load forecasts with save time]
+    hours[hours.R<br>23 and 25 hour days, bid deadline]
+  end
+  sample[(committed sample)]
+  subgraph quality
+    checks[quality.R<br>stops on missing or repeated hours]
+  end
+  subgraph pointintime
+    joins[pointintime.R<br>DuckDB joins from the sql folder]
+  end
+  subgraph signals
+    registry[signals.R<br>registry of the four signals]
+    ridge[ridge.R<br>refit in each window]
+  end
+  subgraph walkforward
+    windows[walkforward.R<br>windows and thresholds]
+    filter[volatility.R<br>filter with a cutoff from training days]
+  end
+  subgraph execution
+    trades[execution.R<br>positions and daily profit after costs]
+    baselines[baselines.R<br>always sell, random]
+    costs[costs.R<br>cost sweep and break-even]
+  end
+  subgraph risk
+    numbers[risk.R<br>Sharpe, drawdown, shortfall]
+    exposure[exposure.R<br>zones, hours, best and worst days]
+  end
+  subgraph overfit
+    log[triallog.R<br>append-only log of every setup]
+    deflated[overfit.R<br>deflated Sharpe]
+    splits[cscv.R<br>probability of overfitting]
+    intervals[bootstrap.R<br>block bootstrap intervals]
+  end
+  subgraph holdout
+    unlock[unlock.R<br>record with time and settings hash]
+    year[holdout.R<br>frozen signals on 2025, run once]
+  end
+  subgraph ledger
+    live[live.R<br>newest prices and forecasts]
+    forward[forward.R<br>positions for tomorrow]
+    chain[ledger.R<br>hash chain]
+    scores[scores.R<br>profit once prices are out]
+  end
+  subgraph report
+    tables[results.R<br>strategy tables and equity figure]
+    sheet[tearsheet.R<br>one HTML page]
+    picture[screenshot.R<br>picture of the page]
+    committed[(output files<br>committed in results)]
+    facts[readme_facts.R<br>backtest sentences]
+    heldtext[holdout_readme.R<br>2025 table and sentences]
+    check[readme.R<br>compares the README with the files]
+  end
+  config -->|settings for every step| download
+  config -->|settings hash| unlock
+  download --> prices
+  download --> forecasts
+  hours --> prices
+  hours --> forecasts
+  sample --> prices
+  sample --> forecasts
+  prices --> checks
+  forecasts --> checks
+  checks -->|only what was out before the deadline| joins
+  registry -->|which SQL file and settings| joins
+  joins -->|signal values| windows
+  joins -->|ridge inputs| ridge
+  ridge --> windows
+  joins -->|recent swings| filter
+  windows -->|chosen thresholds| filter
+  windows --> trades
+  filter --> trades
+  trades --> tables
+  baselines --> tables
+  tables --> costs
+  tables --> numbers
+  trades --> exposure
+  tables --> intervals
+  windows -->|every setup| log
+  filter -->|every setup| log
+  log -->|number of tries| deflated
+  tables --> deflated
+  log --> splits
+  costs --> committed
+  numbers --> committed
+  exposure --> committed
+  intervals --> committed
+  deflated --> committed
+  splits --> committed
+  unlock --> year
+  windows -->|same code| year
+  year --> committed
+  live --> forward
+  windows -->|same code| forward
+  forward --> chain
+  chain --> scores
+  live --> scores
+  committed --> sheet
+  chain --> sheet
+  scores --> sheet
+  sheet --> picture
+  committed --> facts
+  committed --> heldtext
+  facts --> check
+  heldtext --> check
 ```
 
-`targets` runs these steps and skips the ones whose inputs did not change. Each box is one file in `R/`. The
-point-in-time joins are in `sql/`: one file per signal, and `bid_forecast.sql` for the forecasts. The forward ledger is not a pipeline
+Each box is one file in `R/`, grouped by the modules in [docs/DESIGN.md](docs/DESIGN.md), and a test fails if a file is missing here. The two round boxes are data.
+The arrows show the main flow and leave out small helpers.
+
+`targets` runs these steps from `_targets.R` and skips the ones whose inputs did not change. The
+point-in-time joins are in `sql/`: one file per signal, `volatility.sql` for the filter and `bid_forecast.sql` for the forecasts. The forward ledger is not a pipeline
 step. Two scripts write and score it every night, and the tear sheet reads the result.
 
 The holdout is not a step either, because a step can be rebuilt. `scripts/run_holdout.R` runs the same functions on 2025.
@@ -168,9 +216,12 @@ Each section of `config.yml` is tracked separately, so an edit reruns only the s
 Results include the trial log, so any change to the settings of a full run adds rows to `data/trial_log.csv`. More rows for the
 same test days also redo the deflated Sharpe ratios.
 
-On the full study, changing the slippage reads no prices again and takes 25 seconds for all four signals with and without
-the filter (one run on my laptop). The intervals and the overfitting check were added after
-that and take about 4 and 10 seconds more.
+On the full study, changing the slippage reads no prices again. The two slowest steps it does repeat are the intervals and the overfitting check, about 4 and 9
+seconds on my laptop. This prints the time of each from the last run:
+
+```sh
+Rscript -e 'print(targets::tar_meta(names = c("interval_table", "split_table"), fields = "seconds"))'
+```
 
 ## Results
 
@@ -660,7 +711,7 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
 
 ## Limitations
 
-- Four signals and one filter so far. What is planned next is in [docs/ROADMAP.md](docs/ROADMAP.md).
+- Four signals and one filter so far. [docs/ROADMAP.md](docs/ROADMAP.md) lists what was built and in which order.
 - Same hour last week and load forecast change were added after I had seen earlier results on these years, including the
   loss in December 2022. Their 7 days, and the buy-when-load-rises direction, were fixed before they were run and nothing
   was changed after. Every setup tried is in the trial log, and the deflated Sharpe ratio counts all of them.
@@ -696,7 +747,6 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
   A day NYISO never posts stays pending for good, and the page counts it. NYISO never posted hourly real-time prices for 19 days in July 2026, so those days are
   left out of its history and training.
 - Prices are the ones NYISO posts today. If an old price was corrected later, the backtest sees the corrected one.
-
 - Ten of the 1,461 forecast files carry a save time after the next day's bid deadline. If NYISO only saved them again,
   the first time is lost, so they count as late even if traders had an earlier copy. Those ten bids use the file from the day before.
 
