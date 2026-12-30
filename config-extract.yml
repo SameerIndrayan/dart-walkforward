@@ -36,6 +36,9 @@ execution:
   position_mw: 1
   fee_per_mwh: 0.1333 # nyiso 2024 rate schedule 1 for virtual trades
   slippage_per_mwh: 0.25 # assumption not a published number
+cost_sweep: # rescores finished trades and never picks anything
+  max_per_mwh: 4 # dollars and the sweep starts at zero
+  step_per_mwh: 0.05
 baseline:
   random_seed: 20240101
 bootstrap:

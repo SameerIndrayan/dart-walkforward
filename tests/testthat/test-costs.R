@@ -60,3 +60,15 @@ test_that("the sweep has every cost once and the numbers worked out by hand", {
   # a cost already on the grid is not listed twice
   expect_equal(cost_grid(list(max_per_mwh = 0.2, step_per_mwh = 0.05), 0.15), c(0, 0.05, 0.1, 0.15, 0.2))
 })
+
+test_that("the cost figure is written and copes with a signal that never trades", {
+  daily <- rbind(
+    hand_daily(0.5)[, strategy := "lagged_dart"],
+    hand_daily(0.5, rep(0, 5))[, strategy := "ridge"],
+    hand_daily(0.5, rep(1, 5))[, strategy := "always_sell"]
+  )
+  path <- withr::local_tempfile(fileext = ".png")
+  sweep <- sweep_costs(daily, 0.5, list(max_per_mwh = 2, step_per_mwh = 0.5))
+  expect_no_warning(plot_costs(sweep, break_even(daily, 0.5, 0.1), 0.5, path))
+  expect_gt(file.size(path), 0)
+})
