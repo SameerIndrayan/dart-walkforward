@@ -4,7 +4,7 @@ data:
   forecast_extract: data/extract/forecasts_2024-03-01_2024-03-31.csv # one version per day named by its first day
   first_month: 2024-03-01
   last_month: 2024-03-01
-  holdout_start: 2025-01-01 # nothing on or after this day is loaded yet
+  holdout_start: 2025-01-01 # the research run never loads this day or later
   zones: [N.Y.C., WEST]
 timing:
   bid_deadline_hour: 5 # local hour on the day before delivery

@@ -60,3 +60,12 @@ test_that("a cost sweep that cannot be stepped through is refused", {
   expect_error(read_config(with_step("step_per_mwh: 5")), "no more than the max")
   expect_error(read_config(with_step("other: 0.05")), "needs max_per_mwh")
 })
+
+test_that("the holdout needs a signal that exists and an end after its start", {
+  text <- readLines(repo_path("config.yml"))
+  with_line <- function(old, new) {
+    withr::local_tempfile(lines = sub(old, new, text), fileext = ".yml", .local_envir = parent.frame())
+  }
+  expect_error(read_config(with_line("primary: forecast_change", "primary: forecast")), "one of the signals")
+  expect_error(read_config(with_line("last_day: 2025-12-31", "last_day: 2024-12-31")), "before the holdout starts")
+})

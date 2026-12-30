@@ -2,7 +2,7 @@ data:
   source: raw
   first_month: 2021-01-01
   last_month: 2024-12-01 # last month the research run may load
-  holdout_start: 2025-01-01 # nothing on or after this day is loaded yet
+  holdout_start: 2025-01-01 # the research run never loads this day or later
   zones: [CAPITL, CENTRL, DUNWOD, GENESE, HUD VL, LONGIL, MHK VL, MILLWD, N.Y.C., NORTH, WEST]
 timing:
   bid_deadline_hour: 5 # local hour on the day before delivery
@@ -46,6 +46,9 @@ bootstrap:
   seed: 20240101
 overfit:
   blocks: 16 # 80 days each and 12870 ways to split them in half
+holdout: # one run on days nothing above was chosen on
+  last_day: 2025-12-31
+  primary: forecast_change # the one signal the verdict is about and it was named before the run
 ledger: # tomorrow's positions written before any price is out
   first_month: 2026-01-01 # nothing older is downloaded so the 2025 holdout stays closed
   no_realtime: # days nyiso never posted hourly real time prices for and any other gap stops the run

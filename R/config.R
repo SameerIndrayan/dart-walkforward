@@ -20,6 +20,12 @@ read_config <- function(path) {
   sweep <- cfg$cost_sweep
   if (is.null(sweep$max_per_mwh) || is.null(sweep$step_per_mwh)) stop("cost_sweep needs max_per_mwh and step_per_mwh")
   if (sweep$step_per_mwh <= 0 || sweep$step_per_mwh > sweep$max_per_mwh) stop("cost_sweep step must be above 0 and no more than the max")
+  held <- cfg$holdout
+  # the sample config has no holdout to open
+  if (!is.null(held)) {
+    if (as.Date(held$last_day) < as.Date(cfg$data$holdout_start)) stop("holdout last_day is before the holdout starts")
+    if (!isTRUE(held$primary %in% names(cfg$signals))) stop("holdout primary must be one of the signals")
+  }
   live <- cfg$ledger$first_month
   # the holdout is one whole year and the ledger has to start after it
   if (!is.null(live) && as.Date(live) < seq(as.Date(cfg$data$holdout_start), by = "year", length.out = 2)[2]) {
