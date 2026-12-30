@@ -104,3 +104,9 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
   the four that never trade.
 - The formulas work on daily Sharpes and `summary.csv` shows yearly ones. Baselines get no deflated value because they were never picked.
 - The deflation step reads the log after the run has added to it, so a new try lowers every deflated Sharpe in the same run.
+- The probability of backtest overfitting follows Bailey, Borwein, Lopez de Prado and Zhu (2017). 16 blocks give 12,870 splits.
+  The number was committed before the full run. Blocks differ by at most one day, so no test day is dropped.
+- The log only keeps totals, so the daily profit of each setup is built again from the backtests of the same run (`trial_days`).
+  Setups logged under older settings cannot be split. `overfit.csv` shows `trials` and `logged_trials` so a gap is visible.
+- A winner exactly on the median counts as a miss, as in the paper. Tied winners get their average rank, because some setups
+  make the same trades and the order of the list should not matter.
