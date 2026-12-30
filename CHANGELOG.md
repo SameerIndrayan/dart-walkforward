@@ -6,7 +6,7 @@
 
 - Probability of backtest overfitting in `overfit.csv`, with every split in `overfit_splits.csv`. The best of the 40 setups on half of
   the test days ranks at or below the median on the other half in 28% of 12,870 splits, against about 50% for noise. The number of
-  blocks is in a new `overfit` section of the config.
+  blocks is in a new `overfit` section of the config. ([#32])
 - Probabilistic and deflated Sharpe ratios in `summary.csv`, with the skew, kurtosis and number of logged tries behind them. After
   40 tries, luck alone would be expected to give a best Sharpe of 1.72, so the load signal's 1.34 gets a deflated value of 0.07 and
   no signal is significant. ([#31])
