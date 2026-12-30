@@ -151,3 +151,20 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - The ledger is read at the top of `_targets.R` and not as a file step, because a file step needs the file to exist. A new row or score only rebuilds the page.
 - The panel has no Sharpe ratio, because a few days are too short for one.
 - Pushing is not part of `nightly.sh`. A script that pushes should be turned on by hand.
+
+## Plan for the 2025 holdout
+Written and committed before any 2025 file was downloaded. The commit is tagged `holdout-freeze`.
+
+- The settings are `config.yml` at that tag. Nothing is chosen from 2025 except what the walk-forward rule picks by itself.
+- The 30 day windows keep counting from July 2021. The window that starts on 13 December 2024 runs into January 2025, and only its 2025 days are scored.
+  Later windows train on 180 days that end two days before their first test day, so they do train on earlier parts of 2025, the way a live trader would.
+- The verdict is about one signal: load forecast change without the filter, because it had the best result on 2021 to 2024. The other seven rows and both
+  baselines are reported but do not decide anything.
+- **Held up** means a net profit after costs and a 95% interval for the Sharpe ratio that is above zero. **Failed** means no net profit. Anything between
+  is **inconclusive**. One signal was named in advance, so there is no correction for the number of tries.
+- The cost stays at $0.3833 per MWh, also if the 2025 fee was different.
+- A day where any real-time price is missing gets no trades and a profit of zero in every strategy, and it is not trained on. A missing day-ahead price stops the run.
+- The holdout run is a script and not a pipeline step. It must give the same daily profits as `results/daily.csv` for the days both cover, or it stops.
+  The same code was run on all of 2024 first (`scripts/run_holdout.R rehearse`), and every strategy day matched.
+- The unlock record holds the time, the commit and a hash of the settings. The `ledger` section is not hashed, because it lists gaps in 2026 prices.
+- A rerun has to agree with the saved result. If it does not, it stops and the first result stays.
