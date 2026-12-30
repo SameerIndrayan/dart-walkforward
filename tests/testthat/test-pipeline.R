@@ -27,7 +27,8 @@ local_pipeline <- function(env = parent.frame()) {
     volatility_filter = list(lookback_days = 7L, min_days = 3L, cutoff_quantiles = c(0.5, 1)),
     execution = list(position_mw = 1, fee_per_mwh = 0.1, slippage_per_mwh = 0.2),
     baseline = list(random_seed = 7L),
-    bootstrap = list(block_days = 7L, resamples = 50L, level = 0.9, seed = 11L)
+    bootstrap = list(block_days = 7L, resamples = 50L, level = 0.9, seed = 11L),
+    overfit = list(blocks = 4L)
   )
   yaml::write_yaml(cfg, "config.yml")
 }
@@ -78,7 +79,7 @@ edit_config <- function(section, key, value) {
 }
 
 month_steps <- c("dam_zip", "rt_zip", "prices", "forecast_zip", "forecasts")
-signal_steps <- c("signal_sql", "signal_rows", "signal_table", "fitted_signal", "backtest", "filtered_backtest", "trial_rows")
+signal_steps <- c("signal_sql", "signal_rows", "signal_table", "fitted_signal", "backtest", "filtered_backtest", "trial_rows", "trial_days")
 all_signals <- c("lagged_dart", "same_hour_last_week", "forecast_change", "ridge")
 
 # names of everything that really ran with branches shown as name:month or name:signal
@@ -102,6 +103,8 @@ run_pipeline <- function() {
 load_signals <- c("forecast_change", "ridge")
 
 report_steps <- c("daily", "interval_table", "deflated_table", "summary_table", "summary_file", "equity_file")
+# the overfitting check reads the daily profit of every setup
+split_steps <- c("split_table", "splits_file", "overfit_file")
 
 test_that("a rerun with nothing changed runs nothing", {
   local_pipeline()
@@ -119,8 +122,8 @@ test_that("a changed month reruns that month and what comes after it", {
   expect_setequal(run_pipeline(), c(
     "dam_zip:2024-02", "rt_zip:2024-02", "prices:2024-02",
     "checked_prices", "bids", paste0("signal_rows:", all_signals), paste0("signal_table:", all_signals), paste0("fitted_signal:", all_signals), paste0("backtest:", all_signals),
-    "volatility", paste0("filtered_backtest:", all_signals), paste0("trial_rows:", all_signals),
-    "fits_file", "trials_file", "trial_log", report_steps
+    "volatility", paste0("filtered_backtest:", all_signals), paste0("trial_rows:", all_signals), paste0("trial_days:", all_signals),
+    "fits_file", "trials_file", "trial_log", split_steps, report_steps
   ))
   # bids has the same keys as before so the folds and the forecast join are skipped
   after <- targets::tar_read(checked_prices)
@@ -137,8 +140,8 @@ test_that("a changed forecast month only rebuilds the signals that use it", {
     "forecast_zip:2024-02", "forecasts:2024-02", "checked_forecasts", "bid_forecasts",
     # every signal rechecks its rows but only two have new ones
     paste0("signal_rows:", all_signals), paste0("signal_table:", load_signals), paste0("fitted_signal:", load_signals),
-    paste0("backtest:", load_signals), paste0("filtered_backtest:", load_signals), paste0("trial_rows:", load_signals),
-    "fits_file", "trials_file", "trial_log", report_steps
+    paste0("backtest:", load_signals), paste0("filtered_backtest:", load_signals), paste0("trial_rows:", load_signals), paste0("trial_days:", load_signals),
+    "fits_file", "trials_file", "trial_log", split_steps, report_steps
   ))
   after <- targets::tar_read(checked_forecasts)
   # 2024 is a leap year so february has 29 files
@@ -177,15 +180,18 @@ test_that("each other section only reaches its own steps", {
   # new blocks only redo the intervals and the table they go in
   edit_config("bootstrap", "seed", 12L)
   expect_setequal(work(), c("interval_table", "summary_table", "summary_file"))
+  # new blocks for the overfitting check stay inside it
+  edit_config("overfit", "blocks", 6L)
+  expect_setequal(work(), split_steps)
   # more training pushes the first test day back a week
   edit_config("walkforward", "train_days", 21L)
   expect_setequal(work(), c(
     "folds", paste0("fitted_signal:", all_signals), "fits_file", paste0("backtest:", all_signals), paste0("filtered_backtest:", all_signals),
-    paste0("trial_rows:", all_signals), "trials_file", "trial_log", report_steps
+    paste0("trial_rows:", all_signals), paste0("trial_days:", all_signals), "trials_file", "trial_log", split_steps, report_steps
   ))
   # new cutoff choices keep the volatility and the unfiltered runs
   edit_config("volatility_filter", "cutoff_quantiles", c(0.8, 1))
-  refiltered <- c("volatility_window", paste0("filtered_backtest:", all_signals), paste0("trial_rows:", all_signals), "trials_file", "trial_log", "daily", "deflated_table", "summary_table", "summary_file")
+  refiltered <- c("volatility_window", paste0("filtered_backtest:", all_signals), paste0("trial_rows:", all_signals), paste0("trial_days:", all_signals), "trials_file", "trial_log", split_steps, "daily", "deflated_table", "summary_table", "summary_file")
   # these made up prices are too calm for the filter so daily comes out the same and the intervals are skipped
   # the log still got longer so the deflated sharpe has more tries to pay for
   expect_setequal(work(), refiltered)
@@ -211,7 +217,7 @@ test_that("every signal reaches the results and editing one leaves the others al
   edit_config("signals", "lagged_dart", list(lookback_days = 7L, min_days = 8L))
   ran <- grep("_cfg$|^zones$", run_pipeline(), value = TRUE, invert = TRUE)
   expect_setequal(ran, c(
-    "signal_spec", paste0(signal_steps, ":lagged_dart"), "fits_file", "trials_file", "trial_log", report_steps
+    "signal_spec", paste0(signal_steps, ":lagged_dart"), "fits_file", "trials_file", "trial_log", split_steps, report_steps
   ))
   after <- targets::tar_read(daily)
   edited <- c("lagged_dart", filtered_name("lagged_dart"))
@@ -241,6 +247,13 @@ test_that("the trial log grows by new setups only and never loses a line", {
   summary <- fread("output/raw/summary.csv")
   expect_equal(log[threshold == "picked" & cutoff == "none", test_net_pnl], summary[strategy %in% all_signals, net_pnl])
   expect_equal(log[cutoff == "picked", test_net_pnl], summary[strategy %in% filtered_name(all_signals), net_pnl])
+  # the daily profits behind the overfitting check add up to the logged totals
+  days <- targets::tar_read(trial_days)
+  expect_equal(days[, sum(pnl), by = strategy]$V1, log$test_net_pnl)
+  expect_equal(days[, unique(strategy)], log$config_hash)
+  checked <- fread("output/raw/overfit.csv")
+  expect_equal(c(checked$trials, checked$logged_trials, checked$splits), c(24, 24, 6))
+  expect_equal(nrow(fread("output/raw/overfit_splits.csv")), 6)
   # throw the whole cache away so every step really runs again
   targets::tar_destroy(ask = FALSE)
   expect_true("trial_log" %in% run_pipeline())
@@ -255,6 +268,8 @@ test_that("the trial log grows by new setups only and never loses a line", {
   # and the correction in the results counts the old six too
   expect_equal(summary$trials, rep(c(24, NA), c(8, 2)))
   expect_equal(fread("output/raw/summary.csv")$trials, rep(c(30, NA), c(8, 2)))
+  # only 24 setups are in this run but the log knows about 30
+  expect_equal(unlist(fread("output/raw/overfit.csv")[, .(trials, logged_trials)], use.names = FALSE), c(24, 30))
   # going back to the old setting is nothing new
   edit_config("signals", "same_hour_last_week", list(days_back = 7L))
   run_pipeline()

@@ -48,6 +48,8 @@ enough to make money after costs. Two things make it easy to fool yourself:
    are redrawn 10,000 times in blocks of 14 days, and every strategy gets the same days each time.
 9. Correct each Sharpe ratio for the number of setups tried (the deflated Sharpe ratio), using the count in the trial log and the
    skew and kurtosis of the daily profits.
+10. Estimate the probability of backtest overfitting. Cut the test days into 16 blocks, pick the best of the 40 setups on 8 of them,
+    and see where it ranks on the other 8. Do this for all 12,870 ways to split the blocks.
 
 2025 is kept as a holdout. The code refuses to load it for now.
 
@@ -83,6 +85,10 @@ flowchart LR
   G --> O[deflated Sharpe]
   T --> O
   O --> H
+  F -->|daily profit of every setup| Q[overfitting check, all splits of 16 blocks]
+  W --> Q
+  T --> Q
+  Q --> Z[overfit.csv, overfit_splits.csv]
   H --> I[summary.csv, trials.csv, equity.png]
   K --> J[fits.csv]
   F -->|every fixed threshold| T[trial_log.csv, append only]
@@ -106,12 +112,14 @@ Each section of `config.yml` is tracked separately, so an edit reruns only the s
 | `execution` (size and costs) | backtests and results |
 | `baseline` | results only |
 | `bootstrap` | the intervals and `summary.csv` |
+| `overfit` | the overfitting check only |
 
 Results include the trial log, so any change to the settings of a full run adds rows to `data/trial_log.csv`. More rows for the
 same test days also redo the deflated Sharpe ratios.
 
 On the full study, changing the slippage reads no prices again and takes 25 seconds for all four signals with and without
-the filter (one run on my laptop). The intervals were added after that and take about 4 seconds more.
+the filter (one run on my laptop). The intervals and the overfitting check were added after
+that and take about 4 and 10 seconds more.
 
 ## Results
 
@@ -291,6 +299,29 @@ be expected to show a Sharpe of about 1.72, given how much the 40 differ. The lo
   signal gets 0.73.
 - This does not prove the load signal is worthless. It says that these 40 tries are not enough evidence that it works.
 
+**The probability of backtest overfitting is 0.28.** Pick the best of the 40 setups on half of the test days, and in 28% of the 12,870
+splits it ranks at or below the median setup on the other half. Picking from pure noise gives about 0.50, and 0 would mean the
+winner always holds up.
+
+| Best setup in the picking half comes from | Splits | At or below the median in the other half |
+|---|---|---|
+| Load forecast change | 10,388 | 1,330 (13%) |
+| Lagged DART | 2,063 | 2,044 (99%) |
+| Ridge regression | 246 | 79 (32%) |
+| Same hour last week | 173 | 173 (100%) |
+| All | 12,870 | 3,626 (28%) |
+
+- The winner's average Sharpe falls from 1.60 in the half that picked it to 0.55 in the other half. In 29% of the splits it loses
+  money there.
+- It depends on where 2022 lands. Five of the 16 blocks are mostly or all 2022. With two or three of them in the picking half, the
+  winner misses in 16% to 25% of the splits. With none it misses in 95%, and with all five in 71%.
+- 0.28 is not strong evidence of skill. In 200 made-up studies of pure noise (20 setups, 8 blocks) 15% came out this low or lower.
+- The number moves with the block count, which I fixed at 16 before running it. With 4, 8, 10 and 12 blocks it is 0.33, 0.20, 0.17
+  and 0.16.
+- This does not contradict the deflated Sharpe ratio. That one asks if the best Sharpe is more than luck. This one only asks if the
+  best setup beats the middle of my own 40, and many of those lose money.
+- The summary is in `output/raw/overfit.csv`, and `overfit_splits.csv` has every split with its winner's hash.
+
 ## How to run
 
 You need R 4.5. The first command installs the locked package versions.
@@ -335,6 +366,8 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
 - The deflated Sharpe formula assumes the days are independent and the tries are too. Neither is true: the load signal's profit
   has a correlation of 0.24 from one day to the next, and the ten setups of one signal are close copies. It also only counts
   the tries in the log.
+- The overfitting check mixes the order of time, so a winner can be picked on 2024 and checked on 2021. Its 12,870 splits reuse the same
+  1,279 days, so they are not separate experiments. The four "never trade" setups count too. Without them it is still 0.28.
 - The $0.25 slippage is a guess. The 2024 fee is used for every year, and other settlement charges and collateral are
   left out.
 - Every bid is assumed to clear and to have no effect on the price.

@@ -14,6 +14,9 @@ read_config <- function(path) {
   boot <- cfg$bootstrap
   if (boot$block_days < 1 || boot$resamples < 1) stop("bootstrap needs at least one day per block and one resample")
   if (boot$level <= 0 || boot$level >= 1) stop("bootstrap level must be between 0 and 1")
+  blocks <- cfg$overfit$blocks
+  # half of them have to be a whole number of blocks
+  if (is.null(blocks) || blocks < 2 || blocks %% 2 != 0) stop("overfit blocks must be an even number of at least 2")
   cfg$execution$cost_per_mwh <- cfg$execution$fee_per_mwh + cfg$execution$slippage_per_mwh
   cfg
 }

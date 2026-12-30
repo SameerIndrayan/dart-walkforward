@@ -28,6 +28,17 @@ test_that("bootstrap settings that make no sense are refused", {
   expect_error(read_config(with_line("level: 0.95", "level: 95")), "between 0 and 1")
 })
 
+test_that("blocks that cannot be split in half are refused", {
+  text <- readLines(repo_path("config.yml"))
+  with_blocks <- function(line) {
+    withr::local_tempfile(lines = sub("blocks: 16", line, text), fileext = ".yml", .local_envir = parent.frame())
+  }
+  expect_equal(read_config(with_blocks("blocks: 8"))$overfit$blocks, 8)
+  expect_error(read_config(with_blocks("blocks: 15")), "even number")
+  expect_error(read_config(with_blocks("blocks: 0")), "even number")
+  expect_error(read_config(with_blocks("other: 16")), "even number")
+})
+
 test_that("the filter choices have to include no filter", {
   text <- readLines(repo_path("config.yml"))
   with_choices <- function(choices) {
