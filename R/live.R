@@ -43,11 +43,11 @@ gap_days <- function(ranges) {
 }
 
 # strict on every day except the ones the config says nyiso never posted
-check_live_prices <- function(prices, zones, gaps) {
+check_live_prices <- function(prices, zones, gaps, days) {
   prices <- data.table::copy(prices)
   # any number will do here since it is taken out again below
   prices[delivery_date %in% gaps, rt := 0]
-  require_quality(prices, zones)
+  require_quality(prices, zones, days)
   prices[delivery_date %in% gaps, rt := NA_real_][]
 }
 
@@ -65,10 +65,9 @@ fetch_live <- function(cfg, delivery_date, now, live_dir = "data/live", download
     MoreArgs = list(zones = zones)
   ))
   # today is half done in the real time file so it goes before the check
-  prices <- check_live_prices(prices[delivery_date >= start & delivery_date <= known], zones, gap_days(cfg$ledger$no_realtime))
-  if (min(prices$delivery_date) != start || max(prices$delivery_date) != known) {
-    stop("prices do not run from ", start, " to ", known, " yet")
-  }
+  days <- seq(start, known, by = "day")
+  prices <- check_live_prices(prices[delivery_date %in% days], zones, gap_days(cfg$ledger$no_realtime), days)
   forecasts <- data.table::rbindlist(lapply(download("forecast", forecast_months, live_dir), read_forecast_zip, zones = zones))
+  # no last file is asked for here since a late one means the bid uses the file before it
   list(prices = prices, forecasts = require_forecast_quality(forecasts, zones))
 }

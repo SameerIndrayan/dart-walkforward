@@ -10,6 +10,13 @@ month_sequence <- function(first_month, last_month) {
   seq(as.Date(first_month), as.Date(last_month), by = "month")
 }
 
+# every day of the months that are loaded whatever the files really hold
+month_days <- function(first_month, last_month) {
+  month_of <- function(day) as.Date(format(as.Date(day), "%Y-%m-01"))
+  after <- seq(month_of(last_month), by = "month", length.out = 2)[2]
+  seq(month_of(first_month), after - 1L, by = "day")
+}
+
 feed_file_name <- function(feed, month) {
   spec <- nyiso_feeds[[feed]]
   if (is.null(spec)) stop("unknown feed: ", feed)

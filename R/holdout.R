@@ -29,11 +29,13 @@ fetch_holdout <- function(cfg, first_day, last_day, unlock_path, raw_dir = "data
   forecasts <- data.table::rbindlist(lapply(files$forecast, read_forecast_zip, zones = zones))
   # cut from every file so all of them get the same check
   forecasts <- forecasts[delivery_date < first_day + holdout_forecast_days]
+  # a day in neither price file would be scored as a day with no trades
+  days <- month_days(min(months), max(months))
   list(
     # a gap blanks the day for every zone and a missing day ahead price still stops the run
-    prices = check_live_prices(prices, zones, realtime_gaps(prices)),
+    prices = check_live_prices(prices, zones, realtime_gaps(prices), days),
     # the last files reach a few days past the end
-    forecasts = drop_holdout(require_forecast_quality(forecasts, zones, holdout_forecast_days), as.Date(last_day) + 1L),
+    forecasts = drop_holdout(require_forecast_quality(forecasts, zones, holdout_forecast_days, days), as.Date(last_day) + 1L),
     files = unlist(files, use.names = FALSE)
   )
 }

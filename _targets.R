@@ -43,6 +43,8 @@ config_targets <- list(
   tar_target(data_cfg, cfg$data),
   # split from data_cfg so adding a month does not reparse the old ones
   tar_target(zones, data_cfg$zones),
+  # the days the config asks for and not the ones the files happen to have
+  tar_target(study_days, month_days(data_cfg$first_month, data_cfg$last_month)),
   tar_target(timing_cfg, cfg$timing),
   tar_target(signals_cfg, cfg$signals),
   tar_target(walkforward_cfg, cfg$walkforward),
@@ -59,10 +61,10 @@ config_targets <- list(
 list(
   config_targets,
   price_targets,
-  tar_target(checked_prices, require_quality(prices, zones)),
+  tar_target(checked_prices, require_quality(prices, zones, study_days)),
   tar_target(
     checked_forecasts,
-    drop_holdout(require_forecast_quality(forecasts, zones), data_cfg$holdout_start)
+    drop_holdout(require_forecast_quality(forecasts, zones, file_days = study_days), data_cfg$holdout_start)
   ),
   # only the keys so a corrected price does not redo the forecast join
   tar_target(bids, checked_prices[, .(delivery_date, hour_local, occurrence, zone)]),

@@ -48,15 +48,16 @@ test_that("a month is fetched again until it was saved after its end", {
 test_that("only gaps named in the config are let through", {
   prices <- flat_prices("2026-07-01", 5)
   prices[delivery_date %in% as.Date(c("2026-07-02", "2026-07-04")), rt := NA]
+  days <- as.Date("2026-07-01") + 0:4
   gaps <- gap_days(list(c("2026-07-02", "2026-07-02"), c("2026-07-04", "2026-07-04")))
-  out <- check_live_prices(prices, "WEST", gaps)
+  out <- check_live_prices(prices, "WEST", gaps, days)
   # still missing after the check and never a made up number
   expect_equal(sum(is.na(out$rt)), 48)
   expect_equal(out[!is.na(rt), unique(rt)], 30)
-  expect_error(check_live_prices(prices, "WEST", gaps[1]), "missing_prices 24")
-  expect_error(check_live_prices(prices, "WEST", gap_days(NULL)), "missing_prices 48")
+  expect_error(check_live_prices(prices, "WEST", gaps[1], days), "missing_prices 24")
+  expect_error(check_live_prices(prices, "WEST", gap_days(NULL), days), "missing_prices 48")
   # a day ahead price missing on a gap day is still an error
-  expect_error(check_live_prices(copy(prices)[1:24 + 24, dam := NA], "WEST", gaps), "missing_prices 24")
+  expect_error(check_live_prices(copy(prices)[1:24 + 24, dam := NA], "WEST", gaps, days), "missing_prices 24")
 })
 
 test_that("the july 2026 gap has 19 days", {
@@ -113,4 +114,7 @@ test_that("a fetch keeps full days only and asks for no more months than it need
   # one night later the 27th still has five hours so nothing can be written
   later <- as.POSIXct("2026-03-28 01:15:00", tz = market_tz)
   expect_error(fetch_live(cfg, as.Date("2026-03-29"), later, download = download), "missing_prices 19")
+  # two nights later the 28th is in neither file
+  latest <- as.POSIXct("2026-03-29 01:15:00", tz = market_tz)
+  expect_error(fetch_live(cfg, as.Date("2026-03-30"), latest, download = download), "missing_zone_hours 24")
 })

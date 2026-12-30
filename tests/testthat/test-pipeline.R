@@ -34,45 +34,6 @@ local_pipeline <- function(env = parent.frame()) {
   yaml::write_yaml(cfg, "config.yml")
 }
 
-write_month <- function(month, dam = 31) {
-  first <- as.Date(month)
-  days <- as.integer(seq(first, by = "month", length.out = 2)[2] - first)
-  # real time cycles 28 29 30 so dart is 3 2 1 and never flat
-  prices <- flat_prices(first, days, dam = dam)[, rt := 28 + as.integer(delivery_date) %% 3]
-  write_feed("dam", month, prices, prices$dam)
-  write_feed("rt", month, prices, prices$rt)
-}
-
-write_feed <- function(feed, month, prices, price) {
-  stamp <- sprintf("%s %02d:00", format(prices$delivery_date, "%m/%d/%Y"), prices$hour_local)
-  csv <- file.path(withr::local_tempdir(), paste0(feed, ".csv"))
-  writeLines(c(paste(lbmp_header, collapse = ","), sprintf("%s,WEST,61752,%.2f,0.00,0.00", stamp, price)), csv)
-  zip_path <- file.path("data", "raw", feed_file_name(feed, month))
-  # zip adds to an old archive so start clean
-  unlink(zip_path)
-  utils::zip(zip_path, csv, flags = "-jq")
-}
-
-write_forecast_month <- function(month, load = 1000) {
-  # the zip clock follows the session so pin it to new york
-  withr::local_timezone(market_tz)
-  first <- as.Date(month)
-  days <- seq(first, seq(first, by = "month", length.out = 2)[2] - 1, by = "day")
-  rows <- forecast_table(first, length(days), load = load)
-  rows[, line := sprintf(
-    "%s %02d:00,1,1,1,1,1,1,1,1,1,1,%d,1", format(delivery_date, "%m/%d/%Y"), hour_local, as.integer(load_mw)
-  )]
-  dir <- withr::local_tempdir()
-  files <- file.path(dir, format(days, "%Y%m%disolf.csv"))
-  for (i in seq_along(days)) {
-    writeLines(c(paste(forecast_header, collapse = ","), rows[first_day == days[i], line]), files[i])
-    Sys.setFileTime(files[i], rows[first_day == days[i], saved_at][1])
-  }
-  zip_path <- file.path("data", "raw", feed_file_name("forecast", month))
-  unlink(zip_path)
-  utils::zip(zip_path, files, flags = "-jqX")
-}
-
 edit_config <- function(section, key, value) {
   cfg <- yaml::read_yaml("config.yml")
   cfg[[section]][[key]] <- value
@@ -323,4 +284,17 @@ test_that("the trial log grows by new setups only and never loses a line", {
   edit_config("signals", "same_hour_last_week", list(days_back = 7L))
   run_pipeline()
   expect_identical(readLines(path), second)
+})
+
+test_that("a month that stops a day early or starts a day late stops the run", {
+  local_pipeline()
+  # the way a zip looks when it was saved before the month was over
+  write_month("2024-03-01", drop = "2024-03-31")
+  expect_error(run_pipeline(), "missing_zone_hours 24")
+  write_month("2024-03-01")
+  write_month("2024-01-01", drop = "2024-01-01")
+  expect_error(run_pipeline(), "missing_zone_hours 24")
+  write_month("2024-01-01")
+  write_forecast_month("2024-03-01", drop = "2024-03-31")
+  expect_error(run_pipeline(), "missing_versions 1")
 })

@@ -153,6 +153,8 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - Pushing is not part of `nightly.sh`. A script that pushes should be turned on by hand.
 - 1.0.0 is a finished study and not a finished track record. The release did not wait for the ledger, because the question about 2021 to 2025 is already answered.
 - A later change of a published result needs a new version. Ledger rows do not, because they only add to the record.
+- The days the quality check expects come from the config and not from the files, because files that stop early would otherwise set their own end date. The live
+  forecast check is the exception, since a late file is normal there.
 
 ## Plan for the 2025 holdout
 Written and committed before any 2025 file was downloaded. The commit is tagged `holdout-freeze`.
