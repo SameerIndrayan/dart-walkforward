@@ -1,19 +1,19 @@
 # an empty result is written as a word and not as NA
 or_none <- function(value, shown) ifelse(is.na(value), "none", shown)
 
-period_table <- function(folds, holdout_start) {
+period_table <- function(folds, holdout_start, record = NULL) {
   first <- folds[fold == min(fold)]
   last <- folds[fold == max(fold)]
   tested <- as.integer(last$test_end - first$test_start) + 1L
   data.table::data.table(
     Period = c("First training window", "Skipped", "Test windows", "Holdout"),
     From = c(long_date(first$train_start), long_date(first$train_end + 1L), long_date(first$test_start), long_date(holdout_start)),
-    To = c(long_date(first$train_end), long_date(first$test_start - 1L), long_date(last$test_end), "not loaded"),
+    To = c(long_date(first$train_end), long_date(first$test_start - 1L), long_date(last$test_end), if (is.null(record)) "not loaded" else long_date(as.Date(record$last_day))),
     Days = c(
       plain(as.integer(first$train_end - first$train_start) + 1L, 0),
       plain(as.integer(first$test_start - first$train_end) - 1L, 0),
       sprintf("%s in %d windows", plain(tested, 0), nrow(folds)),
-      "not opened"
+      if (is.null(record)) "not opened" else sprintf("%s, opened once", plain(as.integer(as.Date(record$last_day) - as.Date(record$first_day)) + 1L, 0))
     )
   )
 }
@@ -101,8 +101,23 @@ ledger_panel <- function(ledger) {
   list(start = start, status = status, results = results)
 }
 
+# nothing at all while the holdout is closed
+holdout_panel <- function(holdout, primary) {
+  if (is.null(holdout)) return(NULL)
+  row <- holdout$summary[strategy == primary]
+  record <- holdout$record
+  list(
+    text = paste0(
+      "The settings were frozen in the commit tagged ", record$tag, " and the holdout was opened once, on ", long_date(as.Date(substr(record$unlocked_at, 1, 10))),
+      ". The verdict is about one signal named before that: ", table_names(primary), ". Verdict: ", holdout_verdict(holdout$summary, primary),
+      ", with a net P&L of ", money(row$net_pnl), " and a Sharpe ratio of ", plain(row$sharpe), "."
+    ),
+    table = holdout_table(holdout$summary)
+  )
+}
+
 # all numbers and figures are made here where targets can see the functions they use
-tearsheet_parts <- function(daily, folds, exposure, sweep, zeros, summary, trial_days, log, cost_per_mwh, holdout_start, is_sample, ledger) {
+tearsheet_parts <- function(daily, folds, exposure, sweep, zeros, summary, trial_days, log, cost_per_mwh, holdout_start, is_sample, ledger, holdout = NULL, primary = NULL) {
   # a figure of other days than the windows would be marked wrong
   if (min(daily$delivery_date) != min(folds$test_start) || max(daily$delivery_date) != max(folds$test_end)) {
     stop("the daily profits do not cover the test windows")
@@ -115,13 +130,14 @@ tearsheet_parts <- function(daily, folds, exposure, sweep, zeros, summary, trial
     cost = money(cost_per_mwh, 4),
     verdict = verdict(summary),
     headline = headline_sheet(summary),
-    periods = period_table(folds, as.Date(holdout_start)),
+    periods = period_table(folds, as.Date(holdout_start), holdout$record),
     trials = trial_sheet(trial_days, log),
     windows = draw_windows(folds),
     equity = draw_equity(daily, folds) + room,
     drawdown = draw_drawdown(daily, folds) + room,
     heatmap = draw_exposure(exposure),
     costs = draw_costs(sweep, zeros, cost_per_mwh),
+    holdout = holdout_panel(holdout, primary),
     ledger = ledger_panel(ledger)
   )
 }

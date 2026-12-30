@@ -114,6 +114,11 @@ show_table(parts$trials, c("Signal", "Setup", "Config hash"))
 ```
 :::
 
+```{r holdout, results="asis", eval=!is.null(parts$holdout)}
+cat("## 2025 holdout", "", parts$holdout$text, "", "::: wide", show_table(parts$holdout$table, "Strategy"), ":::", "",
+  "The other rows are shown so that nothing is left out. They were not named in advance, so a good one is no more than a hint.", sep = "\n")
+```
+
 ## Forward ledger
 
 `r parts$ledger$start`
