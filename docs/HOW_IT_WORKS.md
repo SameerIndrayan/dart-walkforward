@@ -340,6 +340,14 @@ averages are $195 and $749. The profit was right, only the sentence was wrong.
 The script does check that the daily profits, the zone totals, the summary and the trial log have the same totals, so files from two
 different runs do not pass.
 
+**The rest of the README.** The "What I learned" section repeats some numbers, so the same check runs on it. `tests/testthat/test-readme-layout.R` checks things that are not
+numbers:
+
+- Every file in `R/` is in the diagram exactly once, and the groups are the modules from `docs/DESIGN.md`. If I add a file and forget the diagram, the test fails.
+- Every results table and every file in `results/` is in the list of commands, so a reader can always find out how to make a number again.
+- Every link to a file or a heading in this repo works. A link to `#40-setups-were-tried` needs a heading that says "40 setups were tried", so renaming the
+  heading breaks the test. Links to other websites are not tested, because a site that is down would fail the build.
+
 ## How sure are the numbers
 
 The load signal has a Sharpe of 1.34 over 1,279 days. With other days it would have been different, but how different? There

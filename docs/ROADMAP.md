@@ -30,10 +30,14 @@
 - forward ledger that writes tomorrow's positions before the bid deadline, with a hash chain and a check in CI
 - scores for ledger rows once both prices are out, a ledger panel on the tear sheet, and a nightly schedule for cron and launchd
 - 2025 holdout opened once with frozen settings. The load signal failed
+- README for the finished project: diagram of every module, CI badge, the command behind each number, what I learned and next steps
 
 ## Next, in this order
 
 1. Release v1.0.0.
+2. Turn on the nightly schedule and push the first ledger rows before their deadline.
+3. Compare the ledger scores with the backtest once there are enough days.
+4. Slippage that is higher in volatile hours.
 
 ## Rules that stay fixed
 
