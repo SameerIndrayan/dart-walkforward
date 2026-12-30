@@ -6,7 +6,7 @@
 
 - The quality check took its first and last day from the files, so a month that was cut off at either end passed. The run now stops when a price day or a forecast file is
   missing at the start or end of the months in the config. The holdout run had the same hole, and would have scored a missing last day as a day with no trades. All the
-  2021 to 2025 files pass the stricter check, so no result changed.
+  2021 to 2025 files pass the stricter check, so no result changed. ([#46])
 
 ## [1.0.0] - 2026-12-30
 
