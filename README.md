@@ -31,7 +31,7 @@ enough to make money after costs. Two things make it easy to fool yourself:
 ## Approach
 
 1. Load four years (2021 to 2024) of hourly day-ahead and real-time prices for 11 load zones.
-2. Stop the run if any zone-hour is missing or repeated. Days with 23 or 25 hours are handled. NYISO's daily load
+2. Stop the run if any zone-hour is missing or repeated, from the first day of `first_month` to the last day of `last_month`. Days with 23 or 25 hours are handled. NYISO's daily load
    forecasts are read and checked the same way, each with the time it was saved. Every bid is
    joined to the newest forecast saved before its deadline.
 3. Build four signals for each zone and hour, using only what was published before the bid deadline:

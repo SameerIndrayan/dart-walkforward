@@ -783,6 +783,19 @@ profit again from the letters and the public prices.
 **What to expect from it.** This is the only part of the project where nobody could have seen the answer first. It is also slow. The backtest has 1,279 days and still cannot tell
 the best signal from luck, so a few weeks of ledger will not settle anything.
 
+## Which days have to be there
+
+The quality check compares the hours in the files with a list of hours that should exist. At first that list ran from the first to the last day found in the files.
+A missing day in the middle was caught, but a missing last day made the list one day shorter too, so nothing looked wrong.
+
+A small example: the config asks for March 2024 and the price files stop on the 30th. The old list had 30 days and all of them were there. The new list comes
+from the config and has 31 days, so with two zones the check reports 2 x 24 = 48 missing zone-hours and the run stops.
+
+This can happen when a monthly file is saved before the month is over, because a saved file is not downloaded again. If the run stops for this reason, delete that month's zip in
+`data/raw` and run it again.
+
+The nightly ledger job checks its prices the same way. It does not insist on the newest forecast file, because when a file is late the bid uses the one before it.
+
 ## Clock changes
 
 One day in March has 23 hours and one in November has 25, with 1 a.m. twice. The code builds the list of hours that
