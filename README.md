@@ -228,6 +228,7 @@ Rscript -e 'print(targets::tar_meta(names = c("interval_table", "split_table"), 
 Every declared signal is here, also the ones that lost money. Out of sample, 2 July 2021 to 31 December 2024 (1,279 days, 43 test windows), after costs. Produced by
 `Rscript -e 'targets::tar_make()'` on the real NYISO files. The output files behind this page are committed in [`results/`](results), and
 `Rscript scripts/check_readme.R` fails if a number in this section differs from them.
+[Where the numbers come from](#where-the-numbers-come-from) has the command behind each table.
 
 <!-- table: results -->
 | Strategy | MWh traded | Net P&L | Net per MWh | Sharpe | Max drawdown | 95% daily shortfall | Worst day | Hit rate |
@@ -543,7 +544,7 @@ winner always holds up.
 ## 2025 holdout
 
 The backtest above was finished before any 2025 file was downloaded. Then I wrote down which signal the verdict would be about and what would count as a pass, froze
-the settings in the commit tagged `holdout-freeze`, and ran the year once.
+the settings in the commit tagged `holdout-freeze`, and ran the year once. `Rscript scripts/run_holdout.R` made every number in this section.
 
 **It failed. The load forecast change signal lost $2,976 in 2025 after costs, with a Sharpe ratio of -0.08 (95% interval -2.48 to 2.75).** To pass, it needed a profit
 and an interval above zero.
@@ -610,6 +611,48 @@ There is one row per strategy and zone, so 88 a day:
 - It only downloads months from January 2026 on, so it never touches the 2025 holdout.
 - The chain does not stop someone from rewriting the whole file with new hashes. The proof against that is outside the file: each night's rows have
   to be committed and pushed before the deadline.
+
+## Where the numbers come from
+
+| Numbers | Command | Files |
+|---|---|---|
+| Results tables `results`, `intervals`, `differences`, `costs`, `turnover`, `dropped_days`, `deflated` | `Rscript -e 'targets::tar_make()'` | `summary.csv`, `cost_sweep.csv`, `concentration.csv` |
+| Tables per year or signal: `load_years`, `ridge_years`, `training`, `filter` | `Rscript -e 'targets::tar_make()'` | `daily.csv`, `trials.csv`, `fits.csv`, `summary.csv`, `data/trial_log.csv` |
+| Table of all setups, `trials` | `Rscript -e 'targets::tar_make()'` | `data/trial_log.csv` |
+| Zones, hours, probability of overfitting | `Rscript -e 'targets::tar_make()'` | `exposure.csv`, `overfit.csv` |
+| Table `winners`, storm day prices, ridge agreement and error, other block counts, pure noise studies, late forecast files | `Rscript scripts/publish_results.R` | `overfit_winners.csv`, `notes.csv` |
+| Everything about 2025, table `holdout` | `Rscript scripts/run_holdout.R` | `holdout_summary.csv`, `holdout_daily.csv`, `holdout_trials.csv` |
+| When the holdout was opened, and the settings hash | `Rscript scripts/unlock_holdout.R` | `data/holdout_unlock.csv` |
+| Ledger rows and scores, none so far | `Rscript scripts/check_ledger.R` | printed |
+| Files downloaded: 144 for the study and 36 for the holdout | `wc -l data/checksums.csv data/checksums_holdout.csv` (one line more each for the header) | printed |
+| The 15 test days of the sample | `DART_CONFIG=config-extract.yml Rscript -e 'targets::tar_make()'` | `output/extract/daily.csv` |
+
+- Files without a folder are in [`results/`](results). The name of a table is in a hidden comment above it in this file.
+- Sentences that add up or divide these numbers are worked out again by `Rscript scripts/check_readme.R`.
+- Settings such as windows, thresholds, blocks and costs were chosen and not measured. They are in [`config.yml`](config.yml), and the source of the $0.1333 fee
+  is in [docs/DATA.md](docs/DATA.md).
+
+## What I learned
+
+- **A good backtest is weak evidence.** The load signal had a Sharpe of 1.34 on 2021 to 2024 and -0.08 in 2025. Corrected for the 40 tries it had
+  scored 0.070 before I opened the holdout, and the usual bar is 0.95.
+- **Look at where the profit comes from.** One day made 33% of the load signal's profit and ten days made 78%. The average hid that.
+- **Winning often is not the same as making money.** Always selling day-ahead won on 55% of days and lost $172,492.
+- **The date in a file name is not when it came out.** The forecast file named for a day is saved after bids for that day are due. Joining on the save time avoids
+  using it too early.
+- **Write the rule down before looking.** The filtered ridge made $44,412 in 2025, and without a signal named in advance I would have been tempted to report that one.
+- **An idea that comes from the test data needs new data.** I built the volatility filter after seeing one bad month. It helped one signal and hurt three.
+- **Small rounding can change trades.** Sums of floating point numbers came out slightly different between two identical runs, enough to move a signal across a
+  threshold. Exact decimals in SQL fixed it.
+
+## Next steps
+
+1. Release version 1.0.0.
+2. Turn on the nightly schedule, so the ledger gets its first rows, and push them before each deadline.
+3. Compare the ledger scores with the backtest once there are enough days. The signals and settings stay as they are until then.
+4. Replace the flat $0.25 slippage with one that is higher in volatile hours, since real slippage is likely to be worst on storm days.
+
+New signals would need new test days, because 2021 to 2025 is used up.
 
 ## How to run
 

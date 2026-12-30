@@ -164,6 +164,22 @@ readme_facts <- function(r) {
   )
 }
 
+# the what i learned section repeats numbers from both runs
+learned_facts <- function(r, held, primary) {
+  s <- function(name, column) r$summary[strategy == name][[column]]
+  after <- function(name, column) held$summary[strategy == name][[column]]
+  best <- sort(r$daily[strategy == primary, pnl], decreasing = TRUE)
+  c(
+    sprintf("The load signal had a Sharpe of %s on 2021 to 2024 and %s in 2025", plain(s(primary, "sharpe")), plain(after(primary, "sharpe"))),
+    sprintf("Corrected for the %d tries it had scored %s before", r$overfit$trials, chance(s(primary, "deflated_sharpe"))),
+    sprintf("One day made %s of the load signal's profit and ten days made %s", percent(best[1] / sum(best)), percent(sum(best[1:10]) / sum(best))),
+    sprintf("won on %s of days and lost %s", percent(s("always_sell", "hit_rate")), money(-s("always_sell", "net_pnl"))),
+    sprintf("The filtered ridge made %s in 2025", money(after("ridge_filtered", "net_pnl")))
+  )
+}
+
+learned_settings <- function() "the usual bar is 0.95"
+
 # claims with no number in them that the files still have to support
 readme_claims <- function(r) {
   s <- r$summary

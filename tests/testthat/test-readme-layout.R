@@ -81,6 +81,21 @@ test_that("the badge is for the main branch of the workflow that exists", {
   expect_true(all(c("  push:", "  pull_request:") %in% workflow))
 })
 
+test_that("every table and results file has the command that made it", {
+  lines <- readme_lines()
+  source_rows <- grep("^\\|", lines[section_rows(lines, "Where the numbers come from")], value = TRUE)[-(1:2)]
+  # what was made then the command then the file
+  cells <- lapply(strsplit(gsub("^\\| | \\|$", "", source_rows), " | ", fixed = TRUE), trimws)
+  expect_true(all(lengths(cells) == 3))
+  commands <- vapply(cells, `[`, character(1), 2)
+  expect_true(all(grepl("Rscript|wc -l", commands)))
+  named <- matches("(?<=`)[^`]+(?=`)", paste(vapply(cells, `[`, character(1), 1), collapse = " "))
+  tables <- sub("^<!-- table: (.*) -->$", "\\1", trimws(grep("<!-- table: ", lines, value = TRUE, fixed = TRUE)))
+  expect_equal(setdiff(tables, named), character(0))
+  files <- matches("[a-z_]+[.]csv", vapply(cells, `[`, character(1), 3))
+  expect_equal(setdiff(list.files(repo_path("results")), files), character(0))
+})
+
 test_that("every script the readme names is there", {
   scripts <- unique(matches("scripts/[a-z_-]+[.](R|sh|plist)", readme_lines()))
   expect_gt(length(scripts), 5)

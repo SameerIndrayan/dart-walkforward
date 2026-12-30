@@ -117,6 +117,18 @@ test_that("the holdout section agrees with the one run on 2025", {
   expect_match(check(held), "Load forecast change, Net P&L: readme says -\\$2,976 and the files say \\$2,976", all = FALSE)
 })
 
+test_that("what i learned quotes the same numbers as both runs", {
+  held <- real_holdout()
+  lines <- readLines(repo_path("README.md"), encoding = "UTF-8")
+  check <- function(lines) {
+    check_readme(lines, list(), learned_facts(real_results(), held, "forecast_change"), learned_settings(), "What I learned")
+  }
+  expect_equal(check(lines), character(0))
+  # a number nobody worked out is caught here too
+  at <- match("## What I learned", lines)
+  expect_match(check(append(lines, "It won 61% of the time.", after = at)), "nothing checks.*61%", all = FALSE)
+})
+
 test_that("results from another run do not pass", {
   results <- real_results()
   # one dollar more on one day
