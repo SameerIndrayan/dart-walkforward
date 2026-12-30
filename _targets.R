@@ -128,6 +128,23 @@ list(
       execution_cfg$cost_per_mwh, baseline_cfg$random_seed
     )
   ),
+  # same books added up by zone and hour and not by day
+  tar_target(
+    exposure_table,
+    strategy_exposure(
+      stack_runs(c(backtest, filtered_backtest), "positions"), execution_cfg$position_mw,
+      execution_cfg$cost_per_mwh, baseline_cfg$random_seed
+    )
+  ),
+  tar_target(exposure_file, write_table(exposure_table, file.path(out_dir, "exposure.csv")), format = "file"),
+  tar_target(exposure_figure, plot_exposure(exposure_table, file.path(out_dir, "exposure.png")), format = "file"),
+  tar_target(turnover_table, turnover(exposure_table, data.table::uniqueN(daily$delivery_date), execution_cfg$position_mw)),
+  # how much is left without the best and worst days
+  tar_target(
+    concentration_file,
+    write_table(profit_concentration(daily), file.path(out_dir, "concentration.csv")),
+    format = "file"
+  ),
   # resampled blocks of days shared by every strategy
   tar_target(interval_table, bootstrap_intervals(daily, bootstrap_cfg)),
   # reads the log after this run is in it so every try counts
@@ -137,7 +154,7 @@ list(
   tar_target(
     summary_table,
     # each table adds its columns next to the plain numbers
-    Reduce(add_columns, list(summarise_strategies(daily), interval_table, deflated_table, break_even_table))
+    Reduce(add_columns, list(summarise_strategies(daily), interval_table, deflated_table, break_even_table, turnover_table))
   ),
   tar_target(summary_file, write_table(summary_table, file.path(out_dir, "summary.csv")), format = "file"),
   # positions stay as they were and only the cost changes
