@@ -17,6 +17,9 @@ read_config <- function(path) {
   blocks <- cfg$overfit$blocks
   # half of them have to be a whole number of blocks
   if (is.null(blocks) || blocks < 2 || blocks %% 2 != 0) stop("overfit blocks must be an even number of at least 2")
+  sweep <- cfg$cost_sweep
+  if (is.null(sweep$max_per_mwh) || is.null(sweep$step_per_mwh)) stop("cost_sweep needs max_per_mwh and step_per_mwh")
+  if (sweep$step_per_mwh <= 0 || sweep$step_per_mwh > sweep$max_per_mwh) stop("cost_sweep step must be above 0 and no more than the max")
   cfg$execution$cost_per_mwh <- cfg$execution$fee_per_mwh + cfg$execution$slippage_per_mwh
   cfg
 }

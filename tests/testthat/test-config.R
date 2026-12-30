@@ -49,3 +49,14 @@ test_that("the filter choices have to include no filter", {
   expect_error(read_config(with_choices("[0, 1]")), "above 0")
   expect_error(read_config(with_choices("[0.5, 0.5, 1]")), "different")
 })
+
+test_that("a cost sweep that cannot be stepped through is refused", {
+  text <- readLines(repo_path("config.yml"))
+  with_step <- function(line) {
+    withr::local_tempfile(lines = sub("step_per_mwh: 0.05", line, text), fileext = ".yml", .local_envir = parent.frame())
+  }
+  expect_equal(read_config(with_step("step_per_mwh: 0.5"))$cost_sweep$step_per_mwh, 0.5)
+  expect_error(read_config(with_step("step_per_mwh: 0")), "above 0")
+  expect_error(read_config(with_step("step_per_mwh: 5")), "no more than the max")
+  expect_error(read_config(with_step("other: 0.05")), "needs max_per_mwh")
+})

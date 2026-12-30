@@ -26,6 +26,7 @@ local_pipeline <- function(env = parent.frame()) {
     walkforward = list(train_days = 14L, test_days = 10L, embargo_days = 2L, thresholds = c(0, 1, Inf)),
     volatility_filter = list(lookback_days = 7L, min_days = 3L, cutoff_quantiles = c(0.5, 1)),
     execution = list(position_mw = 1, fee_per_mwh = 0.1, slippage_per_mwh = 0.2),
+    cost_sweep = list(max_per_mwh = 2, step_per_mwh = 0.5),
     baseline = list(random_seed = 7L),
     bootstrap = list(block_days = 7L, resamples = 50L, level = 0.9, seed = 11L),
     overfit = list(blocks = 4L)
@@ -102,7 +103,8 @@ run_pipeline <- function() {
 # signals that read the load forecast
 load_signals <- c("forecast_change", "ridge")
 
-report_steps <- c("daily", "interval_table", "deflated_table", "summary_table", "summary_file", "equity_file")
+sweep_steps <- c("sweep_table", "sweep_file", "sweep_figure")
+report_steps <- c("daily", "interval_table", "deflated_table", "break_even_table", "summary_table", "summary_file", "equity_file", sweep_steps)
 # the overfitting check reads the daily profit of every setup
 split_steps <- c("split_table", "splits_file", "overfit_file")
 
@@ -180,6 +182,9 @@ test_that("each other section only reaches its own steps", {
   # new blocks only redo the intervals and the table they go in
   edit_config("bootstrap", "seed", 12L)
   expect_setequal(work(), c("interval_table", "summary_table", "summary_file"))
+  # more costs to try do not touch the trades or the summary
+  edit_config("cost_sweep", "max_per_mwh", 3)
+  expect_setequal(work(), sweep_steps)
   # new blocks for the overfitting check stay inside it
   edit_config("overfit", "blocks", 6L)
   expect_setequal(work(), split_steps)
@@ -207,6 +212,15 @@ test_that("every signal reaches the results and editing one leaves the others al
   # the file people read has the intervals next to the numbers they belong to
   written <- fread("output/raw/summary.csv")
   expect_true(all(c("sharpe_low", "net_per_mwh_high", "sharpe_minus_random_low", "net_per_mwh_minus_always_sell_high", "deflated_sharpe") %in% names(written)))
+  sweep <- fread("output/raw/cost_sweep.csv")
+  # 0 to 2 by 0.5 and the 0.3 that was really charged
+  expect_equal(unique(sweep$cost_per_mwh), c(0, 0.3, 0.5, 1, 1.5, 2))
+  # at the real cost the sweep has to give the summary back
+  expect_equal(sweep[cost_per_mwh == 0.3, net_pnl], written$net_pnl)
+  expect_equal(sweep[cost_per_mwh == 0.3, sharpe], written$sharpe)
+  # with no cost left the profit per mwh is the break-even itself
+  expect_equal(sweep[cost_per_mwh == 0, net_per_mwh], written$break_even_cost)
+  expect_gt(file.size("output/raw/cost_sweep.png"), 0)
   trials <- fread("output/raw/trials.csv")
   # three thresholds in every fold for each signal
   expect_equal(trials[, .N, by = strategy]$strategy, c(all_signals, filtered_name(all_signals)))

@@ -110,3 +110,8 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
   Setups logged under older settings cannot be split. `overfit.csv` shows `trials` and `logged_trials` so a gap is visible.
 - A winner exactly on the median counts as a miss, as in the paper. Tied winners get their average rank, because some setups
   make the same trades and the order of the list should not matter.
+- The cost sweep keeps the finished trades and only changes what each MWh pays. Choosing thresholds again at every cost would be a
+  new set of tries, and it would answer another question.
+- Cost is linear in MWh, so the break-even is one division and not a search. It can be negative, and it is empty when nothing traded.
+- The sweep runs over the total cost, because the profit only depends on the sum of fee and slippage. `break_even_slippage` takes the fee off.
+- The sweep table has the baselines but the figure does not. They trade every hour, so at $4 the random one has a Sharpe of -29.

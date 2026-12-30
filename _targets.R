@@ -45,6 +45,7 @@ config_targets <- list(
   # split off so new cutoff choices do not measure volatility again
   tar_target(volatility_window, filter_cfg[c("lookback_days", "min_days")]),
   tar_target(execution_cfg, cfg$execution),
+  tar_target(sweep_cfg, cfg$cost_sweep),
   tar_target(baseline_cfg, cfg$baseline),
   tar_target(bootstrap_cfg, cfg$bootstrap),
   tar_target(overfit_cfg, cfg$overfit)
@@ -131,8 +132,22 @@ list(
   tar_target(interval_table, bootstrap_intervals(daily, bootstrap_cfg)),
   # reads the log after this run is in it so every try counts
   tar_target(deflated_table, deflate_strategies(daily, read_trial_log(trial_log))),
-  tar_target(summary_table, add_columns(add_columns(summarise_strategies(daily), interval_table), deflated_table)),
+  # the cost where each net profit would be zero
+  tar_target(break_even_table, break_even(daily, execution_cfg$cost_per_mwh, execution_cfg$fee_per_mwh)),
+  tar_target(
+    summary_table,
+    # each table adds its columns next to the plain numbers
+    Reduce(add_columns, list(summarise_strategies(daily), interval_table, deflated_table, break_even_table))
+  ),
   tar_target(summary_file, write_table(summary_table, file.path(out_dir, "summary.csv")), format = "file"),
+  # positions stay as they were and only the cost changes
+  tar_target(sweep_table, sweep_costs(daily, execution_cfg$cost_per_mwh, sweep_cfg)),
+  tar_target(sweep_file, write_table(sweep_table, file.path(out_dir, "cost_sweep.csv")), format = "file"),
+  tar_target(
+    sweep_figure,
+    plot_costs(sweep_table, break_even_table, execution_cfg$cost_per_mwh, file.path(out_dir, "cost_sweep.png")),
+    format = "file"
+  ),
   tar_target(
     trials_file,
     write_table(stack_runs(c(backtest, filtered_backtest), "trials"), file.path(out_dir, "trials.csv")),

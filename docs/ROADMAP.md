@@ -22,10 +22,11 @@
 - block-bootstrap intervals for Sharpe, net profit per MWh and the difference from each baseline
 - probabilistic and deflated Sharpe ratio, using the number of setups in the trial log
 - probability of backtest overfitting from the daily profits of every logged setup
+- cost sweep over the finished trades and the break-even cost of each strategy
 
 ## Next, in this order
 
-1. Cost sweep, break-even cost, exposure by zone and hour, and results without the best and worst days.
+1. Exposure by zone and hour, and results without the best and worst days.
 2. HTML tear sheet with a real screenshot.
 3. Forward ledger that records tomorrow's positions before prices are out.
 4. Open the 2025 holdout once, with everything else frozen, then release v1.0.0.
