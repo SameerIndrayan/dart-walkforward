@@ -100,6 +100,23 @@ test_that("the real readme agrees with the committed results", {
   expect_equal(nrow(tables$results), 2 * length(signal_registry()) + 2)
 })
 
+real_holdout <- function() read_holdout(repo_path("data", "holdout_unlock.csv"), repo_path("results"))
+
+test_that("the holdout section agrees with the one run on 2025", {
+  held <- real_holdout()
+  results <- real_results()
+  lines <- readLines(repo_path("README.md"), encoding = "UTF-8")
+  check <- function(held) {
+    check_readme(lines, holdout_readme_tables(held, results$summary), holdout_facts(held, results, "forecast_change"), holdout_settings(), "2025 holdout")
+  }
+  expect_equal(check(held), character(0))
+  claims <- holdout_claims(held, "forecast_change")
+  expect_equal(names(claims)[!claims], character(0))
+  # a nicer number in the file would not match the text any more
+  held$summary[strategy == "forecast_change", net_pnl := 2976.35]
+  expect_match(check(held), "Load forecast change, Net P&L: readme says -\\$2,976 and the files say \\$2,976", all = FALSE)
+})
+
 test_that("results from another run do not pass", {
   results <- real_results()
   # one dollar more on one day
@@ -112,9 +129,9 @@ test_that("results from another run do not pass", {
 test_that("the script fails when a number differs", {
   script <- normalizePath(repo_path("scripts", "check_readme.R"))
   dir <- withr::local_tempdir()
-  file.copy(repo_path(c("R", "results", "README.md")), dir, recursive = TRUE)
+  file.copy(repo_path(c("R", "results", "README.md", "config.yml")), dir, recursive = TRUE)
   dir.create(file.path(dir, "data"))
-  file.copy(repo_path("data", "trial_log.csv"), file.path(dir, "data"))
+  file.copy(repo_path("data", c("trial_log.csv", "holdout_unlock.csv")), file.path(dir, "data"))
   # the child has no project profile in here so hand it the packages
   withr::local_envvar(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
   withr::local_dir(dir)

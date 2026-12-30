@@ -3,6 +3,9 @@
 A walk-forward backtest of four simple trading signals on the New York power market, written in R. It uses real NYISO prices,
 charges costs on every trade, and only lets each decision see prices and forecasts that were already published.
 
+The best signal looked good on 2021 to 2024, but not after correcting for the number of tries. I then ran 2025 once with frozen settings, and it
+[lost money](#2025-holdout).
+
 [docs/tearsheet.html](docs/tearsheet.html) has the whole study on one page. GitHub shows its source, so download it and open it in a browser.
 
 ![Top of the tear sheet: results table, training and test windows, and equity by signal with the first training window shaded](docs/img/tearsheet.png)
@@ -62,7 +65,7 @@ enough to make money after costs. Two things make it easy to fool yourself:
 13. Put it all on one HTML page: equity, drawdown, the zone and hour heatmap, the cost curve and every setup tried, with the training and test
     days marked.
 
-2025 is kept as a holdout. The code refuses to load it for now.
+2025 was kept as a holdout. The settings were frozen in a tagged commit and then 2025 was opened once. The code refuses to run it with other settings.
 
 14. Going forward, write tomorrow's positions to a ledger before the bid deadline, so they cannot be changed once prices are out. When both prices
     of that day are published, score them in a second file.
@@ -125,6 +128,12 @@ flowchart LR
   AC --> AD
   F -->|every fixed threshold| T[trial_log.csv, append only]
   W -->|every fixed cutoff| T
+  AJ[tagged settings] --> AK[unlock record with time and settings hash]
+  AL[NYISO zips, 2025] --> AM[same signals and windows, run once]
+  AK --> AM
+  AM --> AN[holdout_summary.csv]
+  AN --> AD
+  AN --> AE
   AF[NYISO zips, 2026 and later] --> AG[same signals for tomorrow only]
   AG --> AH[forward_ledger.csv, hash chain]
   AH -->|once both prices are out| AI[forward_ledger_scores.csv]
@@ -135,6 +144,8 @@ flowchart LR
 `targets` runs these steps and skips the ones whose inputs did not change. Each box is one file in `R/`. The
 point-in-time joins are in `sql/`: one file per signal, and `bid_forecast.sql` for the forecasts. The forward ledger is not a pipeline
 step. Two scripts write and score it every night, and the tear sheet reads the result.
+
+The holdout is not a step either, because a step can be rebuilt. `scripts/run_holdout.R` runs the same functions on 2025.
 
 Each section of `config.yml` is tracked separately, so an edit reruns only the steps that use it:
 
@@ -478,6 +489,46 @@ winner always holds up.
   best setup beats the middle of my own 40, and many of those lose money.
 - The summary is in `results/overfit.csv`, and `output/raw/overfit_splits.csv` has every split with its winner's hash.
 
+## 2025 holdout
+
+The backtest above was finished before any 2025 file was downloaded. Then I wrote down which signal the verdict would be about and what would count as a pass, froze
+the settings in the commit tagged `holdout-freeze`, and ran the year once.
+
+**It failed. The load forecast change signal lost $2,976 in 2025 after costs, with a Sharpe ratio of -0.08 (95% interval -2.48 to 2.75).** To pass, it needed a profit
+and an interval above zero.
+
+<!-- table: holdout -->
+| Strategy | MWh traded | Net P&L | Net per MWh | Sharpe | Sharpe 2021 to 2024 | 95% Sharpe interval | Max drawdown | Worst day |
+|---|---|---|---|---|---|---|---|---|
+| Lagged DART signal | 5,679 | $3,236 | $0.57 | 0.36 | -0.45 | -1.80 to 3.44 | $8,845 | -$4,464 |
+| Same hour last week | 27,302 | $6,758 | $0.25 | 0.28 | -0.97 | -1.65 to 2.34 | $20,401 | -$10,421 |
+| Load forecast change | 31,071 | -$2,976 | -$0.10 | -0.08 | 1.34 | -2.48 to 2.75 | $49,054 | -$13,854 |
+| Ridge regression | 25,201 | -$76,188 | -$3.02 | -0.88 | 0.71 | -2.74 to 4.13 | $158,521 | -$69,558 |
+| Lagged DART, filtered | 149 | -$274 | -$1.84 | -0.33 | -0.32 | -1.72 to 2.27 | $1,078 | -$688 |
+| Same hour last week, filtered | 27,302 | $6,758 | $0.25 | 0.28 | -1.09 | -1.65 to 2.34 | $20,401 | -$10,421 |
+| Load forecast change, filtered | 21,235 | -$12,609 | -$0.59 | -0.91 | 1.23 | -2.82 to 2.02 | $19,768 | -$6,218 |
+| Ridge regression, filtered | 19,699 | $44,412 | $2.25 | 2.06 | 0.33 | -0.77 to 4.21 | $14,029 | -$5,623 |
+| Always sell day-ahead | 96,360 | -$30,965 | -$0.32 | -0.30 | -0.46 | -2.52 to 3.34 | $166,154 | -$69,558 |
+| Random direction | 96,360 | -$39,808 | -$0.41 | -3.74 | -2.37 | -5.40 to -2.27 | $41,543 | -$2,490 |
+
+- Before costs the load signal made $8,933, or $0.29 per MWh, and the cost is $0.3833. So whatever edge was there did not pay for the trades.
+- It lost $35,779 in January and February, made $34,329 in July and August, and stayed out in 6 of 13 windows.
+- This fits what the yearly table already showed: 2023, 2024 and 2025 lost $14,120, $3,923 and $2,976. Nearly all of the profit is still from one year.
+- The interval is wide. One year cannot prove the signal is worthless, only that it did not deliver when it counted.
+- Ridge sold every zone and hour on the worst days. Four days, 23 to 25 June 2025 and 1 July 2025, cost ridge $145,804. Its whole year is -$76,188.
+- The filtered ridge made $44,412 with a Sharpe of 2.06, the best row here. I do not count it as a success. It was not the signal I named, its interval starts at
+  -0.77, and picking the best of eight rows afterwards is the mistake this test is meant to avoid.
+
+**How it was opened.** The holdout was opened on 30 December 2026 at 12:18 UTC with settings hash `be9a43bf3268`. The record is in
+[`data/holdout_unlock.csv`](data/holdout_unlock.csv). Running the unlock or the holdout with other settings stops with "refused", and a rerun that gives another result
+cannot replace the first one.
+
+- The 30 day windows keep counting from the backtest. The one that began on 13 December 2024 runs into the holdout, and only its 2025 days are scored. Later windows
+  train on earlier parts of 2025, as a live trader would.
+- One code change came after the unlock. The first try stopped at the quality check because two forecast files, from 6 February and 8 May, cover five days and not six.
+  Nothing had been calculated yet. The check now asks for five days. No bid looks more than two days ahead, so no trade depends on it.
+- Nothing in the settings may change because of this. The 2025 result is used up, so the only clean test left is the forward ledger below.
+
 ## Forward ledger
 
 A backtest can always be tuned a little more. Positions written down before the prices exist cannot. `scripts/write_ledger.R` works out tomorrow's
@@ -505,7 +556,7 @@ There is one row per strategy and zone, so 88 a day:
 - A score has the row number and hash of its entry, the time, the MWh, the gross profit, the cost per MWh and the net profit. It is written once. If NYISO
   corrects a price later, the score stays. The check script also fails when a score does not fit its row or does not add up.
 - Running the write script again for the same day adds nothing. After 5 a.m. New York time it refuses to write.
-- It only downloads months from January 2026 on, so the 2025 holdout stays closed.
+- It only downloads months from January 2026 on, so it never touches the 2025 holdout.
 - The chain does not stop someone from rewriting the whole file with new hashes. The proof against that is outside the file: each night's rows have
   to be committed and pushed before the deadline.
 
@@ -551,6 +602,18 @@ Rscript scripts/screenshot.R
 It opens `docs/tearsheet.html` without a window and saves everything above the Drawdown section as `docs/img/tearsheet.png`. The checksums of the page
 and the picture go in `docs/img/tearsheet_source.csv`, and a test fails if the page changes and the picture was not taken again. To capture another
 page, give both files: `Rscript scripts/screenshot.R output/extract/tearsheet.html output/extract/tearsheet.png`.
+
+### The holdout
+
+The holdout is already open, so this repeats the 2025 run and compares it with the saved files. The first command runs the same code on 2024 and checks it against the
+backtest. The second downloads 36 more monthly files the first time:
+
+```sh
+Rscript scripts/run_holdout.R rehearse
+Rscript scripts/run_holdout.R
+```
+
+`Rscript scripts/unlock_holdout.R` opened it. Now it only prints the record, or refuses if `config.yml` has changed.
 
 ### Daily schedule
 
@@ -626,7 +689,10 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
 - The README check compares text with files. It cannot tell if the files are right, and numbers that are settings are on a list in
   `R/readme_facts.R` and only checked by eye. The numbers in the other docs are not checked.
 - The zone and hour totals and the dropped days are chosen by looking at the test results. They describe what happened and are not rules to trade on.
-- The forward ledger is empty, so there is no true out-of-sample record yet. A few weeks of it will say little either, because the profit so far came from a few days.
+- The unlock record is a file in git. It stops an accidental second try and leaves a trace of a deliberate one, but it cannot prove that I never looked at 2025 prices
+  elsewhere. They were public the whole time.
+- The holdout is one year, with one summer and one winter. The verdict rule asks for a lot from 365 days: a real but small edge would often miss it.
+- The forward ledger is empty, so there is no live record yet. A few weeks of it will say little either, because the profit so far came from a few days.
   A day NYISO never posts stays pending for good, and the page counts it. NYISO never posted hourly real-time prices for 19 days in July 2026, so those days are
   left out of its history and training.
 - Prices are the ones NYISO posts today. If an old price was corrected later, the backtest sees the corrected one.

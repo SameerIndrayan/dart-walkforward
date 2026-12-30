@@ -11,6 +11,9 @@ out_dir <- file.path("output", cfg$data$source)
 log_path <- if (cfg$data$source == "raw") "data/trial_log.csv" else file.path(out_dir, "trial_log.csv")
 # read here since the file may not exist yet and targets still sees when its content changes
 forward_ledger <- read_scored_ledger("data/forward_ledger.csv", cfg$timing$bid_deadline_hour)
+# the sample has nothing to do with the holdout so its page leaves it out
+holdout <- if (cfg$data$source == "raw") read_holdout("data/holdout_unlock.csv", "results") else NULL
+holdout_primary <- cfg$holdout$primary
 
 price_targets <- if (cfg$data$source == "raw") {
   list(
@@ -217,7 +220,8 @@ list(
       tearsheet_template,
       tearsheet_parts(
         daily, folds, exposure_table, sweep_table, break_even_table, summary_table, trial_days, read_trial_log(trial_log),
-        execution_cfg$cost_per_mwh, data_cfg$holdout_start, data_cfg$source == "extract", forward_ledger
+        execution_cfg$cost_per_mwh, data_cfg$holdout_start, data_cfg$source == "extract", forward_ledger,
+        holdout, holdout_primary
       ),
       file.path(out_dir, "tearsheet.html")
     ),

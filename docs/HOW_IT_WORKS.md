@@ -657,6 +657,46 @@ picture must be 1540 pixels high.
 A picture can go out of date without anyone noticing, because no test can read the numbers in it. So the script also saves a checksum of the page it
 opened, which is a short code that changes when the file changes. If the page is replaced and the picture is not, the codes differ and a test fails.
 
+## The 2025 holdout
+
+Walk-forward testing keeps each threshold honest, but I still saw every result on 2021 to 2024 while I was building. I added a filter after seeing a bad month, for
+example. The only fix is a stretch of days that nobody looked at until every choice was made. Here that is 2025.
+
+**Freezing.** All settings are in `config.yml`. The last commit before the run has the tag `holdout-freeze`, so anyone can see the exact files. The plan for reading the
+result was in that commit too: one named signal, and it has to make money with a Sharpe interval above zero.
+
+**Unlocking.** `scripts/unlock_holdout.R` checks that the current commit is the tagged one and that no file was changed. Then it writes one line with the time, the
+commit and a hash of the settings. To make the hash, every setting is written as a line of text and the lines are put in a fixed order:
+
+| Settings | Text that gets hashed | Hash starts with |
+|---|---|---|
+| a is 1, b is 2 | `a=1`, `b=2` | `55c420c0` |
+| the same, written in another order | the same text | `55c420c0` |
+
+Changing the slippage from $0.25 to $0 gives a different hash, so a second try is refused:
+
+```
+refused: the holdout was opened on 2026-12-30T12:18:23Z with settings be9a43bf3268 and these are 32b412172f0c
+```
+
+That is the real message from trying it. With the same settings the script does nothing and the first time stays.
+
+**Which days are scored.** Test windows start every 30 days from 2 July 2021. Window 43 starts 42 times 30 days later, on 13 December 2024, and ends on 11 January 2025.
+Its December days were already in the backtest, so only the days from 1 January count. There are 13 windows in all, and the last one ends on 31 December 2025.
+
+**Checking the code without looking at the answer.** The run is new code, and a bug found after opening the holdout is awkward. So I ran it on 2024 first,
+where the backtest already gives the answer. All 3,032 strategy days that both cover had the same profit. The December 2024 days of the real run are compared in the same way.
+
+**It still went wrong once.** Two of the 2025 forecast files have five days in them and not six, and my quality check stopped the run. I had to change code after the unlock.
+I did it before any signal had been calculated, and no bid uses a forecast from more than two days ahead. That is a fair fix, but it belongs in the
+README because the reader cannot see what I knew at that moment.
+
+**Reading the result.** The load signal went from a Sharpe of 1.34 to -0.08, so it failed. The filtered ridge had 2.06 in the same year. It is tempting to call that the winner.
+But with eight rows, one of them often looks good by luck, and I would never have named that one beforehand. Its interval includes zero as well.
+
+**What it cannot tell you.** The interval on one year runs from about -2.5 to 2.75, so the holdout does not prove that the signal has no value. And it only works once.
+If I changed a setting now and tried 2025 again, it would be one more backtest.
+
 ## The forward ledger
 
 Every test above uses days that already happened, so I could always go back and change something. The ledger removes that option. Between midnight and

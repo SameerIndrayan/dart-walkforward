@@ -80,6 +80,23 @@ test_that("the periods are the ones in the folds", {
   expect_equal(out$Days, c("3", "1", "4 in 2 windows", "not opened"))
 })
 
+small_holdout <- function() {
+  s <- summarise_strategies(small_daily())[, `:=`(sharpe_low = c(-1, NA, -1, -1), sharpe_high = c(2, NA, 1, 1))]
+  record <- data.table(unlocked_at = "2026-02-03T10:00:00Z", tag = "freeze", first_day = "2025-01-01", last_day = "2025-12-31")
+  list(record = record, summary = s)
+}
+
+test_that("an opened holdout shows its dates and the verdict on the named signal", {
+  held <- small_holdout()
+  out <- period_table(small_folds(), as.Date("2025-01-01"), held$record)
+  expect_equal(c(out$To[4], out$Days[4]), c("31 December 2025", "365, opened once"))
+  panel <- holdout_panel(held, "lagged_dart")
+  # 5 less 3 less 4 plus 6 is 4 dollars but the interval goes below zero
+  expect_match(panel$text, "opened once, on 3 February 2026.*: Lagged DART signal. Verdict: inconclusive, with a net P&L of \\$4 ")
+  expect_equal(panel$table$`Sharpe interval`[1:2], c("-1.00 to 2.00", "none"))
+  expect_null(holdout_panel(NULL, "lagged_dart"))
+})
+
 test_that("the shading stops where the first test day starts", {
   for (figure in list(draw_equity(small_daily(), small_folds()), draw_drawdown(small_daily(), small_folds()))) {
     shade <- ggplot2::layer_data(figure, 1)
@@ -217,6 +234,8 @@ test_that("the committed page has the committed results", {
   tables <- page_tables(repo_path("docs", "tearsheet.html"))
   expect_equal(tables[[1]], unname(as.matrix(headline_sheet(results$summary))))
   rows <- unique(results$log, by = "config_hash", fromLast = TRUE)
+  held <- read_holdout(repo_path("data", "holdout_unlock.csv"), repo_path("results"))
+  expect_equal(tables[[4]], unname(as.matrix(holdout_table(held$summary))))
   # every try in the log is on the page
   expect_equal(tables[[3]][, 9], substr(rows$config_hash, 1, 8))
   expect_equal(tables[[3]][, 6], money(rows$test_net_pnl))

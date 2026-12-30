@@ -2,6 +2,7 @@
 .jobmax_issues.json
 data/raw/
 data/live/
+data/holdout/
 _targets/
 output/
 renv/library/

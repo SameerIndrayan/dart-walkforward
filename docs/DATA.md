@@ -11,6 +11,10 @@ All data comes from NYISO's public file server. There is no key or sign-in. File
 `Rscript scripts/fetch_data.R` downloads January 2021 to December 2024 into `data/raw/` (144 files). That folder is not
 committed. `data/checksums.csv` has the size and SHA-256 of every file I used, so you can tell if NYISO has changed one.
 
+The 2025 holdout uses 36 more files from the same feeds. `scripts/run_holdout.R` downloaded them into `data/holdout/` on 30 December 2026, after the unlock. That folder is not
+committed either, and `data/checksums_holdout.csv` has their sizes and SHA-256. No real-time price is missing in them. The load forecast files of 6 February and 8 May 2025 cover five
+days and not six.
+
 ## Terms
 
 NYISO does not publish an open licence for these files. Its [legal notice](https://www.nyiso.com/legal-notice) says the
@@ -60,7 +64,7 @@ forecast up to six times. The parsed table has one row per zone, hour and versio
 - R's `unzip` drops the seconds, so `saved_at` is rounded up to the next minute. A forecast is never treated as known
   too early.
 - NYISO gives both 1 a.m. hours in November the same forecast in every file from 2021 to 2024.
-- The last files of December 2024 reach into January 2025. Those days belong to the holdout and are dropped.
+- The last files of December 2024 reach into January 2025. The research run drops those days, because they belong to the holdout.
 
 The 48 monthly zips hold 1,461 versions and 2,314,224 rows for the 11 zones. All of them pass the quality checks. After
 dropping the holdout days 2,310,264 rows are left.

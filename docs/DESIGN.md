@@ -132,7 +132,7 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - The page is static, with PNG figures inside the file and no scripts to load, so it opens offline. The full one is committed as `docs/tearsheet.html`, and a test compares its tables with `results/`.
 - The README picture is taken with a local Chrome and is not a pipeline step, so the study itself does not need a browser. The same page can give a
   slightly different picture on another computer because of its fonts, so the test compares checksums of the committed files and not a new capture.
-- The holdout is a row in the period table and is not shaded, because nothing from 2025 is loaded. The forward ledger has its own panel at the end.
+- The holdout is a row in the period table and is not shaded, because the figures only cover 2021 to 2024. The forward ledger has its own panel at the end.
 - The ledger is a script and not a pipeline step. A pipeline step can be rebuilt, and a row must never be written a second time.
 - It has a row per strategy and zone with one letter per hour. All eight strategies are written, because choosing one now would be a pick made
   after seeing the results. The baselines are not in it, since always selling needs no record.
@@ -151,3 +151,28 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - The ledger is read at the top of `_targets.R` and not as a file step, because a file step needs the file to exist. A new row or score only rebuilds the page.
 - The panel has no Sharpe ratio, because a few days are too short for one.
 - Pushing is not part of `nightly.sh`. A script that pushes should be turned on by hand.
+
+## Plan for the 2025 holdout
+Written and committed before any 2025 file was downloaded. The commit is tagged `holdout-freeze`.
+
+- The settings are `config.yml` at that tag. Nothing is chosen from 2025 except what the walk-forward rule picks by itself.
+- The 30 day windows keep counting from July 2021. The window that starts on 13 December 2024 runs into January 2025, and only its 2025 days are scored.
+  Later windows train on 180 days that end two days before their first test day, so they do train on earlier parts of 2025, the way a live trader would.
+- The verdict is about one signal: load forecast change without the filter, because it had the best result on 2021 to 2024. The other seven rows and both
+  baselines are reported but do not decide anything.
+- **Held up** means a net profit after costs and a 95% interval for the Sharpe ratio that is above zero. **Failed** means no net profit. Anything between
+  is **inconclusive**. One signal was named in advance, so there is no correction for the number of tries.
+- The cost stays at $0.3833 per MWh, also if the 2025 fee was different.
+- A day where any real-time price is missing gets no trades and a profit of zero in every strategy, and it is not trained on. A missing day-ahead price stops the run.
+- The holdout run is a script and not a pipeline step. It must give the same daily profits as `results/daily.csv` for the days both cover, or it stops.
+  The same code was run on all of 2024 first (`scripts/run_holdout.R rehearse`), and every strategy day matched.
+- The unlock record holds the time, the commit and a hash of the settings. The `ledger` section is not hashed, because it lists gaps in 2026 prices.
+- A rerun has to agree with the saved result. If it does not, it stops and the first result stays.
+
+## After the 2025 holdout was opened
+- The result was "failed". The README has all ten rows.
+- One code change came after the unlock and before any signal was built. Two forecast files have five days and not six, so the holdout run only asks for
+  the first five of every file. No bid used a file from more than two days before, and the joined forecasts are identical with and without the sixth day.
+- The unlock compares settings and not code, because a crash like that one has to be fixable. A code change that moves the result is caught by the saved files.
+- The holdout tables have their own section in the README and on the tear sheet, so they are never mixed with the 2021 to 2024 numbers or the 40 logged tries.
+- The tear sheet reads the saved holdout files at the top of `_targets.R`. The sample page leaves them out.

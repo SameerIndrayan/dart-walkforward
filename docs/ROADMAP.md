@@ -29,13 +29,14 @@
 - script that captures the tear sheet for the README, with a test that fails when the picture is of an older page
 - forward ledger that writes tomorrow's positions before the bid deadline, with a hash chain and a check in CI
 - scores for ledger rows once both prices are out, a ledger panel on the tear sheet, and a nightly schedule for cron and launchd
+- 2025 holdout opened once with frozen settings. The load signal failed
 
 ## Next, in this order
 
-1. Open the 2025 holdout once, with everything else frozen, then release v1.0.0.
+1. Release v1.0.0.
 
 ## Rules that stay fixed
 
 - The signal list and all settings are written down before the holdout is opened.
-- The holdout is opened once. Whatever it says goes in the README.
+- The holdout was opened once and its result stays in the README. No setting is changed because of it.
 - Every configuration tried is counted, including the ones that did badly.
