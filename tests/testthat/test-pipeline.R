@@ -285,3 +285,16 @@ test_that("the trial log grows by new setups only and never loses a line", {
   run_pipeline()
   expect_identical(readLines(path), second)
 })
+
+test_that("a month that stops a day early or starts a day late stops the run", {
+  local_pipeline()
+  # the way a zip looks when it was saved before the month was over
+  write_month("2024-03-01", drop = "2024-03-31")
+  expect_error(run_pipeline(), "missing_zone_hours 24")
+  write_month("2024-03-01")
+  write_month("2024-01-01", drop = "2024-01-01")
+  expect_error(run_pipeline(), "missing_zone_hours 24")
+  write_month("2024-01-01")
+  write_forecast_month("2024-03-01", drop = "2024-03-31")
+  expect_error(run_pipeline(), "missing_versions 1")
+})

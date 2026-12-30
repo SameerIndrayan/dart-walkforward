@@ -25,8 +25,33 @@ test_that("a whole missing day in the middle is caught", {
 })
 
 test_that("the run stops when quality fails", {
-  expect_error(require_quality(flat_prices("2024-06-01", 1)[-1], "WEST"), "missing_zone_hours 1")
-  expect_error(require_quality(flat_prices("2024-06-01", 1)[0], "WEST"), "no price rows")
+  day <- as.Date("2024-06-01")
+  expect_error(require_quality(flat_prices(day, 1)[-1], "WEST", day), "missing_zone_hours 1")
+  expect_error(require_quality(flat_prices(day, 1)[0], "WEST", day), "no price rows")
+})
+
+test_that("a whole day missing at either end is caught", {
+  days <- as.Date("2024-06-01") + 0:2
+  good <- flat_prices("2024-06-01", 3)
+  expect_equal(nrow(require_quality(good, "WEST", days)), 72)
+  expect_error(require_quality(good[delivery_date != days[1]], "WEST", days), "missing_zone_hours 24 (expected 2024-06-01 to 2024-06-03)", fixed = TRUE)
+  expect_error(require_quality(good[delivery_date != days[3]], "WEST", days), "missing_zone_hours 24")
+  # a day nobody asked for is wrong too
+  expect_error(require_quality(good, "WEST", days[1:2]), "unexpected_zone_hours 24")
+  # the last day of march 2024 has 24 hours and the 10th only 23
+  march <- sample_prices()[delivery_date != as.Date("2024-03-31")]
+  expect_error(require_quality(march, c("N.Y.C.", "WEST"), month_days("2024-03-01", "2024-03-01")), "missing_zone_hours 48")
+})
+
+test_that("a forecast file missing at either end is caught", {
+  days <- as.Date("2024-06-01") + 0:2
+  good <- forecast_table("2024-06-01", 3)
+  check <- function(f) require_forecast_quality(f, "WEST", file_days = days)
+  expect_equal(nrow(check(good)), 3 * 6 * 24)
+  expect_error(check(good[first_day != days[1]]), "missing_versions 1")
+  expect_error(check(good[first_day != days[3]]), "missing_versions 1")
+  # one file too many must not make up for the one that is gone
+  expect_error(check(forecast_table("2024-06-02", 3)), "missing_versions 1")
 })
 
 forecast_failures <- function(forecasts, zones = "WEST") {

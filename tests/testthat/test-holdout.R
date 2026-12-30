@@ -29,6 +29,25 @@ test_that("no 2025 file is asked for before the unlock", {
   expect_equal(asked, "raw 2024-05-01")
 })
 
+test_that("a last day that is in no file stops the holdout and is not scored as flat", {
+  cfg <- read_config(repo_path("config-extract.yml"))
+  withr::local_dir(withr::local_tempdir())
+  dir.create(file.path("data", "raw"), recursive = TRUE)
+  write_month("2024-03-01")
+  write_forecast_month("2024-03-01")
+  cfg$data$zones <- "WEST"
+  download <- function(feed, month, dir) file.path(dir, feed_file_name(feed, month))
+  # training for the 27th starts on the 11th and ten days before that is the 1st
+  fetch <- function() fetch_holdout(cfg, as.Date("2024-03-27"), as.Date("2024-03-31"), "none", download = download)
+  # 31 days with one hour less on the 10th
+  expect_equal(nrow(fetch()$prices), 31 * 24 - 1)
+  write_month("2024-03-01", drop = "2024-03-31")
+  expect_error(fetch(), "missing_zone_hours 24")
+  write_month("2024-03-01")
+  write_forecast_month("2024-03-01", drop = "2024-03-31")
+  expect_error(fetch(), "missing_versions 1")
+})
+
 sample_run <- function(prices = sample_prices(), forecasts = sample_forecasts()) {
   cfg <- read_config(repo_path("config-extract.yml"))
   folds <- holdout_folds(cfg, "2024-03-22", "2024-03-31")
@@ -63,7 +82,7 @@ test_that("a day without real time prices is a day with no trades", {
   expect_equal(realtime_gaps(prices), as.Date("2024-03-28"))
   cfg <- read_config(repo_path("config-extract.yml"))
   # one missing hour blanks the whole day in both zones
-  prices <- check_live_prices(prices, cfg$data$zones, realtime_gaps(prices))
+  prices <- check_live_prices(prices, cfg$data$zones, realtime_gaps(prices), month_days("2024-03-01", "2024-03-01"))
   scored <- score_frozen(sample_run(prices), cfg, "2024-03-25", "2024-03-31")
   expect_equal(unique(scored$summary$days), 7)
   sell <- scored$daily[strategy == "always_sell"]

@@ -17,6 +17,15 @@ test_that("month sequence includes both ends and crosses a year", {
   )
 })
 
+test_that("month days run from the first of one month to the end of the other", {
+  # 29 days in february 2024 and 31 in march
+  days <- month_days("2024-02-01", "2024-03-01")
+  expect_length(days, 60)
+  expect_equal(range(days), as.Date(c("2024-02-01", "2024-03-31")))
+  # a day inside a month means the whole month like the file names do
+  expect_equal(month_days("2023-12-31", "2023-12-31"), as.Date("2023-12-01") + 0:30)
+})
+
 test_that("an html error page is not accepted as a zip", {
   page <- withr::local_tempfile(lines = "<html>not found</html>")
   expect_false(is_valid_zip(page))
