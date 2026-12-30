@@ -6,7 +6,7 @@
 
 - Output files of the full 2021 to 2024 run in `results/`, a table of all 40 setups in the README with the ones that failed, and
   `scripts/check_readme.R`, which fails when a number in the README results differs from those files. CI runs it. The pipeline also
-  writes the profit of every day to `daily.csv`.
+  writes the profit of every day to `daily.csv`. ([#35])
 - Net profit, MWh sold and MWh bought by zone and hour for every strategy in `exposure.csv`, with a heatmap in `exposure.png`. Turnover is in
   `summary.csv`, and `concentration.csv` has the results without the best and worst 1, 5 and 10 days. The load signal keeps $84,785 of its
   $392,697 without its best ten days, and ridge loses money without its best five. ([#34])
