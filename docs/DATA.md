@@ -28,6 +28,17 @@ reshaped into tables by `scripts/make_extract.R`. If you want to use the data fo
 
 Some tests use made-up prices and forecasts with easy arithmetic. They are built inside the test files and never appear in results.
 
+## Files for the forward ledger
+
+`scripts/write_ledger.R` downloads the same three feeds into `data/live/`, which is not committed. It takes only the months one night needs, about
+eight, and refuses any month before `first_month` in the `ledger` section of the config (January 2026). A month is downloaded again until the
+saved copy is from at least two days after the month ended. I read these on 30 December 2026:
+
+- The monthly real-time file already has the current day in it, half finished. Those rows are dropped before the quality check.
+- The real-time file of a full day was saved at 23:57 on most days, so yesterday is usually complete at midnight. If not, the script stops and can be run again.
+- The July 2026 real-time zip has 12 of 31 days. 1 to 18 July and 20 July are missing, and the separate daily file I tried (5 July) is gone from the
+  server. The config lists those 19 days under `no_realtime`. They are left blank and never filled in. Any other gap stops the run.
+
 ## Load forecast files
 
 NYISO makes a new forecast every day. Each file covers six days, starting with the day in its name, so an hour is

@@ -133,3 +133,13 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - The README picture is taken with a local Chrome and is not a pipeline step, so the study itself does not need a browser. The same page can give a
   slightly different picture on another computer because of its fonts, so the test compares checksums of the committed files and not a new capture.
 - The holdout is a row in the period table and is not shaded, because nothing from 2025 is loaded. The forward ledger panel waits until there is a ledger.
+- The ledger is a script and not a pipeline step. A pipeline step can be rebuilt, and a row must never be written a second time.
+- It has a row per strategy and zone with one letter per hour. All eight strategies are written, because choosing one now would be a pick made
+  after seeing the results. The baselines are not in it, since always selling needs no record.
+- The 30 day test windows keep counting from July 2021, so the ledger needs no new setting for when thresholds are chosen again.
+- Only the next day can be written, from midnight to 5 a.m. New York time on the day before. Earlier, the newest full day of prices would be missing. Later, bids are closed.
+- The clock is read again at the moment of writing, so a slow download cannot put a row in after the deadline.
+- A hash chain cannot see rows cut from its end, so the row count and last hash are kept in a second file. Someone who rewrites both files
+  can still fool the check. Pushing each night's rows before the deadline is what covers that.
+- NYISO never posted 19 days of hourly real-time prices in July 2026. They are named in the config, so a new gap still stops the run. Filling them from
+  the five minute feed would need a second price source that the backtest never used.

@@ -27,11 +27,11 @@
 - full 2021 to 2024 run of every signal, with its output files in git and a script that compares the README with them
 - one-page HTML tear sheet, built from the sample in CI and from the full data locally
 - script that captures the tear sheet for the README, with a test that fails when the picture is of an older page
+- forward ledger that writes tomorrow's positions before the bid deadline, with a hash chain and a check in CI
 
 ## Next, in this order
 
-1. Forward ledger that records tomorrow's positions before prices are out.
-2. Open the 2025 holdout once, with everything else frozen, then release v1.0.0.
+1. Open the 2025 holdout once, with everything else frozen, then release v1.0.0.
 
 ## Rules that stay fixed
 

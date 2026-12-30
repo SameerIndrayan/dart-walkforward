@@ -64,6 +64,8 @@ enough to make money after costs. Two things make it easy to fool yourself:
 
 2025 is kept as a holdout. The code refuses to load it for now.
 
+14. Going forward, write tomorrow's positions to a ledger before the bid deadline, so they cannot be changed once prices are out.
+
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) walks through each step with small numbers.
 
 ## Architecture
@@ -122,10 +124,13 @@ flowchart LR
   AC --> AD
   F -->|every fixed threshold| T[trial_log.csv, append only]
   W -->|every fixed cutoff| T
+  AF[NYISO zips, 2026 and later] --> AG[same signals for tomorrow only]
+  AG --> AH[forward_ledger.csv, hash chain]
 ```
 
 `targets` runs these steps and skips the ones whose inputs did not change. Each box is one file in `R/`. The
-point-in-time joins are in `sql/`: one file per signal, and `bid_forecast.sql` for the forecasts.
+point-in-time joins are in `sql/`: one file per signal, and `bid_forecast.sql` for the forecasts. The forward ledger is not a pipeline
+step. It is a script that runs once a night.
 
 Each section of `config.yml` is tracked separately, so an edit reruns only the steps that use it:
 
@@ -468,6 +473,32 @@ winner always holds up.
   best setup beats the middle of my own 40, and many of those lose money.
 - The summary is in `results/overfit.csv`, and `output/raw/overfit_splits.csv` has every split with its winner's hash.
 
+## Forward ledger
+
+A backtest can always be tuned a little more. Positions written down before the prices exist cannot. `scripts/write_ledger.R` works out tomorrow's
+positions for the four signals, with and without the volatility filter, and adds them to `data/forward_ledger.csv`. They are the positions the
+backtest would hold that day, and a test compares the two.
+
+**The ledger has no rows yet.** The first ones come from the first scheduled run, and nothing is filled in for earlier days.
+
+There is one row per strategy and zone, so 88 a day:
+
+| Column | Meaning |
+|---|---|
+| `row`, `written_at` | row number, and the time of writing in UTC |
+| `delivery_date`, `strategy`, `zone`, `position_mw` | what is traded and the size in each hour |
+| `positions` | one letter per hour: `S` sells day-ahead, `B` buys, `.` is no trade |
+| `threshold`, `cutoff` | what the training days picked |
+| `settings_hash` | changes when a setting of that strategy changes |
+| `prev_hash`, `row_hash` | hash of the row before, and of this row including `prev_hash` |
+
+- `Rscript scripts/check_ledger.R` fails on an edited, removed, swapped, repeated or back-dated row, and CI runs it. The number of rows and the last hash
+  are also in `data/forward_ledger_tip.csv`, because a chain alone cannot show that its last rows were cut off.
+- Running the script again for the same day adds nothing. After 5 a.m. New York time it refuses to write.
+- It only downloads months from January 2026 on, so the 2025 holdout stays closed.
+- The chain does not stop someone from rewriting the whole file with new hashes. The proof against that is outside the file: each night's rows have
+  to be committed and pushed before the deadline.
+
 ## How to run
 
 You need R 4.5 and [pandoc](https://pandoc.org/installing.html), which turns the tear sheet into HTML. RStudio already includes pandoc. The first
@@ -511,6 +542,20 @@ It opens `docs/tearsheet.html` without a window and saves everything above the D
 and the picture go in `docs/img/tearsheet_source.csv`, and a test fails if the page changes and the picture was not taken again. To capture another
 page, give both files: `Rscript scripts/screenshot.R output/extract/tearsheet.html output/extract/tearsheet.png`.
 
+Write tomorrow's positions, then check the ledger. This only works between midnight and 5 a.m. New York time, when yesterday's prices are complete and bids
+are still open:
+
+```sh
+Rscript scripts/write_ledger.R
+Rscript scripts/check_ledger.R
+```
+
+To do it every night, add a line like this to cron on a computer set to New York time. It tries four times, and tries after the first success add nothing:
+
+```
+15 1-4 * * * cd /path/to/this/repo && Rscript scripts/write_ledger.R
+```
+
 The sample is only there to show that the code runs. Its 15 test days say nothing about the signals.
 
 ## Limitations
@@ -544,6 +589,8 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
 - The README check compares text with files. It cannot tell if the files are right, and numbers that are settings are on a list in
   `R/readme_facts.R` and only checked by eye. The numbers in the other docs are not checked.
 - The zone and hour totals and the dropped days are chosen by looking at the test results. They describe what happened and are not rules to trade on.
+- The forward ledger is empty and its rows are not scored yet. NYISO never posted hourly real-time prices for 19 days in July 2026, so those days are
+  left out of its history and training.
 - Prices are the ones NYISO posts today. If an old price was corrected later, the backtest sees the corrected one.
 
 - Ten of the 1,461 forecast files carry a save time after the next day's bid deadline. If NYISO only saved them again,
