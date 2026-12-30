@@ -1,9 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.0] - 2026-12-30
+
+First release. It has the 2021 to 2024 backtest, the 2025 holdout result and an empty forward ledger. [docs/RELEASE_v1.0.0.md](docs/RELEASE_v1.0.0.md) is the short version.
 
 ### Added
 
+- Release notes for 1.0.0 with the results, the known limits and how to cite it. The README now starts from `git clone` and says what to expect from the sample run.
+  Tests compare the numbers in the notes with `results/` and check that CI runs the same setup commands as the README.
 - The README has a CI badge for the main branch, a diagram with every file in `R/`, a list of the command behind each number, and sections on what I learned and next steps.
   Tests check the diagram, the command list and the links between files. ([#41])
 - One run on the 2025 holdout, with the result in the README and on the tear sheet. The load forecast change signal, named in advance, lost $2,976 after costs with a Sharpe
@@ -57,6 +61,8 @@
   stops if a forecast is incomplete. ([#23])
 - Every bid is matched to the newest load forecast saved before its deadline. When a file came out late, the bid uses
   the version before it. ([#24])
+- The base that the rest builds on: download and quality checks for NYISO day-ahead and real-time prices, the 28 day average signal, walk-forward choice of the
+  threshold, costs, two baselines, risk numbers, a `targets` pipeline, and tests and CI on a small committed sample.
 
 ### Changed
 
@@ -71,3 +77,19 @@
   $195, not $191, and real-time prices in those hours averaged $749, not $752.
 - `scripts/check_forecast_timing.R` ignored the seconds in save times and counted five forecasts as on time that were
   saved just after the deadline. It now finds 1,451 of 1,461 on time, not 1,456.
+- Two identical runs could trade differently, because floating point sums changed in the last digit. The signals now add exact decimals.
+- The quality check missed a day that was absent from both the day-ahead and the real-time files.
+- The holdout run stopped on two 2025 forecast files that cover five days and not six. It now asks for five. No bid uses the sixth day.
+
+### Known limits
+
+- No signal is proven. The load signal's 2021 to 2024 profit is nearly all from 2022, it is not significant after correcting for 40 tries, and it lost money in 2025.
+- The forward ledger has no rows, so there is no live record.
+- $0.25 of the $0.3833 cost per MWh is a guess, and it is the same in every hour. Real slippage is likely to be worse on storm days.
+- Every bid is assumed to clear and to have no effect on the price.
+- 2021 to 2025 is used up as test data. A new signal needs new days.
+- The volatility filter was thought of after seeing the December 2022 loss, so its results on those years are not a fair test.
+- Prices are the ones NYISO posts today, also where an old price was corrected later.
+- An R that compiles packages from source, such as the one from conda, may fail to build duckdb. The README says what to use.
+
+The full list is in the [README](README.md#limitations).
