@@ -4,7 +4,7 @@ cfg <- yaml::read_yaml("config.yml")
 args <- commandArgs(trailingOnly = TRUE)
 first <- if (length(args) >= 1) args[[1]] else cfg$data$first_month
 last <- if (length(args) >= 2) args[[2]] else cfg$data$last_month
-# holdout stays on nyisos server until the final issue opens it
+# holdout months only come in through scripts/run_holdout.R after the unlock
 if (as.Date(last) >= as.Date(cfg$data$holdout_start)) stop("that range touches the holdout")
 
 paths <- character()

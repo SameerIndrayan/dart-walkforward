@@ -1,11 +1,15 @@
+# how many days back any signal or the filter can look
+longest_look <- function(cfg) {
+  max(unlist(lapply(c(cfg$signals, list(cfg$volatility_filter)), function(s) s[c("lookback_days", "days_back")])))
+}
+
 # the training and test window tomorrow falls in with the 30 day blocks still counted from the study
 live_window <- function(cfg, delivery_date) {
   w <- cfg$walkforward
   folds <- make_folds(cfg$data$first_month, delivery_date, w$train_days, w$test_days, w$embargo_days)
   fold <- folds[.N]
-  looks <- unlist(lapply(c(cfg$signals, list(cfg$volatility_filter)), function(s) s[c("lookback_days", "days_back")]))
   # a window of n days for day d starts at d minus n minus 1
-  list(fold = fold, history_start = fold$train_start - max(looks) - 1L)
+  list(fold = fold, history_start = fold$train_start - longest_look(cfg) - 1L)
 }
 
 # the only months the ledger may download
