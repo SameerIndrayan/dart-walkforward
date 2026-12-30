@@ -128,7 +128,9 @@ list(
   ),
   # resampled blocks of days shared by every strategy
   tar_target(interval_table, bootstrap_intervals(daily, bootstrap_cfg)),
-  tar_target(summary_table, add_intervals(summarise_strategies(daily), interval_table)),
+  # reads the log after this run is in it so every try counts
+  tar_target(deflated_table, deflate_strategies(daily, read_trial_log(trial_log))),
+  tar_target(summary_table, add_columns(add_columns(summarise_strategies(daily), interval_table), deflated_table)),
   tar_target(summary_file, write_table(summary_table, file.path(out_dir, "summary.csv")), format = "file"),
   tar_target(
     trials_file,

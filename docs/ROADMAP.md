@@ -20,10 +20,11 @@
 - fourth and last planned signal: ridge regression on past gaps, load forecast changes and the calendar
 - append-only log of every setup tried, with its settings, dates, results and hash
 - block-bootstrap intervals for Sharpe, net profit per MWh and the difference from each baseline
+- probabilistic and deflated Sharpe ratio, using the number of setups in the trial log
 
 ## Next, in this order
 
-1. Measure overfitting with the logged trials: deflated Sharpe and probability of backtest overfitting.
+1. Probability of backtest overfitting from the logged trials.
 2. Cost sweep, break-even cost, exposure by zone and hour, and results without the best and worst days.
 3. HTML tear sheet with a real screenshot.
 4. Forward ledger that records tomorrow's positions before prices are out.
