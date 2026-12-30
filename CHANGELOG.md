@@ -4,6 +4,8 @@
 
 ### Added
 
+- `scripts/screenshot.R` captures the top of the tear sheet with headless Chrome and saves the README picture in `docs/img/`. A test fails when
+  the picture was taken of an older page.
 - One-page HTML tear sheet with the results table, equity, drawdown, zone and hour heatmap, cost curve and every logged setup, with training and
   test periods marked. The pipeline writes it to `tearsheet.html` for the sample and the full study, and the full one is in
   `docs/tearsheet.html`. Running the pipeline now needs pandoc. ([#36])

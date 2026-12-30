@@ -73,3 +73,13 @@ test_that("a browser that fails or saves nothing is an error", {
   expect_error(capture_page(page, image, browser = fake("echo '<html data-top=\"300\">'")), "did not save a picture")
   expect_false(file.exists(image))
 })
+
+test_that("the committed picture was taken of the committed page", {
+  image <- repo_path("docs", "img", "tearsheet.png")
+  # run scripts/screenshot.R again when this fails
+  expect_equal(fread(source_path(image)), picture_source(repo_path("docs", "tearsheet.html"), image))
+  expect_equal(png_size(image)[1], 1140)
+  readme <- readLines(repo_path("README.md"), encoding = "UTF-8")
+  expect_match(readme, "](docs/img/tearsheet.png)", fixed = TRUE, all = FALSE)
+  expect_match(readme, "Rscript scripts/screenshot.R", fixed = TRUE, all = FALSE)
+})

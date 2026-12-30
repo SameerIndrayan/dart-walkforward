@@ -7,6 +7,8 @@ charges costs on every trade, and only lets each decision see prices and forecas
 
 ![Top of the tear sheet: results table, training and test windows, and equity by signal with the first training window shaded](docs/img/tearsheet.png)
 
+This is a browser capture of the top of that page, from the full 2021 to 2024 run. `Rscript scripts/screenshot.R` takes it.
+
 ## Problem
 
 In New York's wholesale market the same megawatt-hour has two prices: one set the day before (day-ahead) and one set
@@ -489,7 +491,7 @@ Rscript -e 'targets::tar_make()'
 ```
 
 Each run writes its tear sheet next to the other output files: `output/extract/tearsheet.html` for the sample and `output/raw/tearsheet.html` for the
-full study. CI builds the sample one and keeps it as a download on the run page.
+full study. CI builds the sample one and keeps it, with a picture of it, as a download on the run page.
 
 After a full run, copy its files to `results/`, its figures to `docs/img/` and the tear sheet to `docs/`, then compare the README with them. The second command needs no
 download and CI runs it on every push:
@@ -498,6 +500,16 @@ download and CI runs it on every push:
 Rscript scripts/publish_results.R
 Rscript scripts/check_readme.R
 ```
+
+Then take the picture at the top of this README again. This needs Chrome or Chromium. Set `CHROME_PATH` if it is not in a usual place:
+
+```sh
+Rscript scripts/screenshot.R
+```
+
+It opens `docs/tearsheet.html` without a window and saves everything above the Drawdown section as `docs/img/tearsheet.png`. The checksums of the page
+and the picture go in `docs/img/tearsheet_source.csv`, and a test fails if the page changes and the picture was not taken again. To capture another
+page, give both files: `Rscript scripts/screenshot.R output/extract/tearsheet.html output/extract/tearsheet.png`.
 
 The sample is only there to show that the code runs. Its 15 test days say nothing about the signals.
 
