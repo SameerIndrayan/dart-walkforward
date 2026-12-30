@@ -91,3 +91,11 @@ test_that("git has to agree that the tagged commit is what runs", {
   git("tag", "again")
   expect_error(frozen_commit("again", "unlock.csv"), "opened before")
 })
+
+test_that("the committed record belongs to the committed settings", {
+  path <- repo_path("data", "holdout_unlock.csv")
+  expect_equal(require_unlock(real_cfg(), path)$tag, "holdout-freeze")
+  other <- real_cfg()
+  other$execution$slippage_per_mwh <- 0
+  expect_error(unlock_holdout(other, path, "holdout-freeze"), "refused")
+})
