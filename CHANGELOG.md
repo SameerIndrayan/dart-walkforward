@@ -5,6 +5,8 @@
 ### Added
 
 - Refactor the most tangled module ([#47]).
+- A worked example in `docs/WORKED_EXAMPLE.md` that follows one zone and one hour over 14 real days, from the prices to the final loss, with every sum written out.
+  `scripts/worked_example.R` prints its tables, and tests check the tables and the sums. ([#48])
 
 ### Fixed
 

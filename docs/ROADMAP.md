@@ -32,6 +32,7 @@
 - 2025 holdout opened once with frozen settings. The load signal failed
 - README for the finished project: diagram of every module, CI badge, the command behind each number, what I learned and next steps
 - v1.0.0: changelog with a dated entry, release notes, and a clean clone that runs from the README
+- worked example on 14 real days that can be checked by hand
 
 ## Next, in this order
 

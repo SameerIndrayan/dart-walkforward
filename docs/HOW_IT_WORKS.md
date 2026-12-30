@@ -1,5 +1,7 @@
 # How it works
 
+To see the main steps joined together on 14 real days, start with the [worked example](WORKED_EXAMPLE.md). This page explains each step and the reasons for it.
+
 ## The trade
 
 Say the day-ahead price for a zone at 5 p.m. is $40 and the real-time price turns out to be $30.
@@ -349,6 +351,9 @@ numbers:
 - Every results table and every file in `results/` is in the list of commands, so a reader can always find out how to make a number again.
 - Every link to a file or a heading in this repo works. A link to `#40-setups-were-tried` needs a heading that says "40 setups were tried", so renaming the
   heading breaks the test. Links to other websites are not tested, because a site that is down would fail the build.
+
+**The worked example.** `scripts/worked_example.R` prints the tables of `docs/WORKED_EXAMPLE.md`, and `tests/testthat/test-worked-example.R` compares them with the page. The test also
+reads every sum on the page, works it out, and checks that its inputs are in a table, in the config or in an earlier sum. So a reader never needs a number that is not there.
 
 ## What version 1.0.0 means
 
