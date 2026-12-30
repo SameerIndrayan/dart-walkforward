@@ -619,6 +619,33 @@ profit came from the morning and evening hours when demand climbs or peaks (6 to
 - The good squares are known only afterwards. Trading just those would be choosing on the test days.
 - The best and worst days are also known only afterwards. This shows how fragile a total is. It is not a better estimate of it.
 
+## Reading the tear sheet
+
+`docs/tearsheet.html` puts the study on one page. The question to ask about every number on it is: was this day used to choose anything?
+
+**Marking the periods.** Take eight days, with three training days, one skipped day and two test days per window. This is the example in
+`tests/testthat/test-tearsheet.R`:
+
+| June | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Window 1 | train | train | train | skip | test | test | | |
+| Window 2 | | | train | train | train | skip | test | test |
+
+5 June is a test day in window 1 and a training day in window 2. That is allowed, because window 2 only trades later days. But it means the
+calendar cannot be split into one training part and one test part. So the page marks two things:
+
+- the bars show the training and test days of every window
+- the grey area in the equity and drawdown figures is 1 to 4 June here. Those days were never tested, so no line is drawn there
+
+**Drawdown.** Profits of 5, -3, -4 and 6 give totals of 5, 2, -2 and 4. The highest total so far is always 5, so the drawdown is 0, 3, 7 and 1.
+The figure draws it below zero, and the lowest point, 7, is the max drawdown in the table.
+
+**The trial table.** Each setup has its training Sharpe next to its test Sharpe. The setups that failed are there too. If you only saw the best row,
+you could not tell skill from the best of 40 tries.
+
+**What it cannot tell you.** The page shows the same files as the README, so it is not a second check of the backtest. The sample version covers
+15 test days and says so at the top.
+
 ## Clock changes
 
 One day in March has 23 hours and one in November has 25, with 1 a.m. twice. The code builds the list of hours that

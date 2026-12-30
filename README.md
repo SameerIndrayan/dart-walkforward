@@ -3,6 +3,10 @@
 A walk-forward backtest of four simple trading signals on the New York power market, written in R. It uses real NYISO prices,
 charges costs on every trade, and only lets each decision see prices and forecasts that were already published.
 
+[docs/tearsheet.html](docs/tearsheet.html) has the whole study on one page. GitHub shows its source, so download it and open it in a browser.
+
+![Top of the tear sheet: results table, training and test windows, and equity by signal with the first training window shaded](docs/img/tearsheet.png)
+
 ## Problem
 
 In New York's wholesale market the same megawatt-hour has two prices: one set the day before (day-ahead) and one set
@@ -53,6 +57,9 @@ enough to make money after costs. Two things make it easy to fool yourself:
 11. Keep the same trades, charge them other costs from $0 to $4 per MWh, and work out the cost where net profit is zero.
 12. Add up profit by zone and hour, measure turnover, and take out the best and worst 1, 5 and 10 days to see how much is left.
 
+13. Put it all on one HTML page: equity, drawdown, the zone and hour heatmap, the cost curve and every setup tried, with the training and test
+    days marked.
+
 2025 is kept as a holdout. The code refuses to load it for now.
 
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) walks through each step with small numbers.
@@ -100,6 +107,11 @@ flowchart LR
   H --> I[summary.csv, trials.csv, equity.png]
   K --> J[fits.csv]
   I --> AC[results folder in git]
+  H --> AE[tearsheet.html]
+  F -->|training and test days| AE
+  S --> AE
+  AA --> AE
+  T --> AE
   AB --> AC
   U --> AC
   Z --> AC
@@ -125,9 +137,9 @@ Each section of `config.yml` is tracked separately, so an edit reruns only the s
 | `walkforward` | folds, ridge fits, backtests and results |
 | `volatility_filter` | the filtered backtests and results, and volatility if its window changed |
 | `execution` (size and costs) | backtests and results |
-| `cost_sweep` | the sweep table and figure only |
+| `cost_sweep` | the sweep table and figure, and the tear sheet |
 | `baseline` | results only |
-| `bootstrap` | the intervals and `summary.csv` |
+| `bootstrap` | the intervals, `summary.csv` and the tear sheet |
 | `overfit` | the overfitting check only |
 
 Results include the trial log, so any change to the settings of a full run adds rows to `data/trial_log.csv`. More rows for the
@@ -456,7 +468,8 @@ winner always holds up.
 
 ## How to run
 
-You need R 4.5. The first command installs the locked package versions.
+You need R 4.5 and [pandoc](https://pandoc.org/installing.html), which turns the tear sheet into HTML. RStudio already includes pandoc. The first
+command installs the locked package versions.
 
 ```sh
 Rscript -e 'renv::restore()'
@@ -475,7 +488,10 @@ Run the full study. This downloads 144 monthly files from NYISO the first time (
 Rscript -e 'targets::tar_make()'
 ```
 
-After a full run, copy its files to `results/` and its figures to `docs/img/`, then compare the README with them. The second command needs no
+Each run writes its tear sheet next to the other output files: `output/extract/tearsheet.html` for the sample and `output/raw/tearsheet.html` for the
+full study. CI builds the sample one and keeps it as a download on the run page.
+
+After a full run, copy its files to `results/`, its figures to `docs/img/` and the tear sheet to `docs/`, then compare the README with them. The second command needs no
 download and CI runs it on every push:
 
 ```sh
