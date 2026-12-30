@@ -33,6 +33,7 @@ jobs:
         run: |
           Rscript -e 'targets::tar_make()'
           cat output/extract/summary.csv
+          cat output/extract/overfit.csv
       - name: Check that a second run has nothing to do
         env:
           DART_CONFIG: config-extract.yml
