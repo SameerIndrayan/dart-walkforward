@@ -127,3 +127,9 @@ run_scoring <- function(cfg, ledger_path, clock = Sys.time, fetch = fetch_scorin
 score_summary <- function(log, scores) {
   sprintf("%d rows scored, %d pending", nrow(scores), nrow(log) - nrow(scores))
 }
+
+# both files checked and read together for the tear sheet
+read_scored_ledger <- function(path, deadline_hour = 5L) {
+  log <- read_ledger(path, deadline_hour)
+  list(log = log, scores = read_scores(log, ledger_scores_path(path)))
+}

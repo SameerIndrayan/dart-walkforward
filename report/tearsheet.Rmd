@@ -112,3 +112,19 @@ give the best of all these setups.
 show_table(parts$trials, c("Signal", "Setup", "Config hash"))
 ```
 :::
+
+## Forward ledger
+
+`r parts$ledger$start`
+
+Each night the positions for the next day are written down before their prices exist. A row is scored once, after the day is over and every day-ahead and
+real-time price of its zone is out. Until then it is pending and has no profit. The scores are in a second file, so the original entry stays as it was written.
+This panel shows the ledger as it was when the page was built. It is separate from the test days above.
+
+```{r ledger-status, results="asis", eval=!is.null(parts$ledger$status)}
+cat("::: wide", show_table(parts$ledger$status, c("First delivery day", "Last delivery day")), ":::", sep = "\n")
+```
+
+```{r ledger-results, results="asis", eval=!is.null(parts$ledger$results)}
+cat("::: wide", show_table(parts$ledger$results, "Strategy"), ":::", sep = "\n")
+```
