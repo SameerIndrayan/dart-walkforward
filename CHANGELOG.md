@@ -4,6 +4,9 @@
 
 ### Added
 
+- Break-even cost of every strategy in `summary.csv`, and the same trades scored at costs from $0 to $4 per MWh in `cost_sweep.csv` and
+  `cost_sweep.png`. The load signal breaks even at $2.85 per MWh and ridge at $3.13, against the $0.3833 charged. The load signal's
+  is -$0.03 over 2023 and 2024. The range is in a new `cost_sweep` section of the config.
 - Probability of backtest overfitting in `overfit.csv`, with every split in `overfit_splits.csv`. The best of the 40 setups on half of
   the test days ranks at or below the median on the other half in 28% of 12,870 splits, against about 50% for noise. The number of
   blocks is in a new `overfit` section of the config. ([#32])

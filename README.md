@@ -50,6 +50,7 @@ enough to make money after costs. Two things make it easy to fool yourself:
    skew and kurtosis of the daily profits.
 10. Estimate the probability of backtest overfitting. Cut the test days into 16 blocks, pick the best of the 40 setups on 8 of them,
     and see where it ranks on the other 8. Do this for all 12,870 ways to split the blocks.
+11. Keep the same trades, charge them other costs from $0 to $4 per MWh, and work out the cost where net profit is zero.
 
 2025 is kept as a holdout. The code refuses to load it for now.
 
@@ -85,6 +86,9 @@ flowchart LR
   G --> O[deflated Sharpe]
   T --> O
   O --> H
+  G --> S[cost sweep and break-even]
+  S --> H
+  S --> U[cost_sweep.csv, cost_sweep.png]
   F -->|daily profit of every setup| Q[overfitting check, all splits of 16 blocks]
   W --> Q
   T --> Q
@@ -110,6 +114,7 @@ Each section of `config.yml` is tracked separately, so an edit reruns only the s
 | `walkforward` | folds, ridge fits, backtests and results |
 | `volatility_filter` | the filtered backtests and results, and volatility if its window changed |
 | `execution` (size and costs) | backtests and results |
+| `cost_sweep` | the sweep table and figure only |
 | `baseline` | results only |
 | `bootstrap` | the intervals and `summary.csv` |
 | `overfit` | the overfitting check only |
@@ -257,6 +262,38 @@ on that month is not evidence that it works.
   2022 ridge made $147,961 without the filter and $167 with it.
 - The filter raised the average training Sharpe of lagged DART from 1.04 to 1.58. Out of sample it is -0.32.
 
+### How much depends on the cost
+
+$0.25 of the $0.3833 cost is a guess, so here are the same trades charged other costs. The break-even is the cost per MWh at which net
+profit is zero. The last column takes off the $0.1333 fee, so it is the slippage a strategy could bear.
+
+| Strategy | Break-even cost | Net P&L at $0 | Net P&L at $1 | Net P&L at $2 | Break-even slippage |
+|---|---|---|---|---|---|
+| Lagged DART signal | $0.01 | $583 | -$115,848 | -$232,279 | -$0.13 |
+| Same hour last week | -$0.62 | -$44,678 | -$116,282 | -$187,886 | -$0.76 |
+| Load forecast change | $2.85 | $453,732 | $294,497 | $135,262 | $2.72 |
+| Ridge regression | $3.13 | $268,358 | $182,703 | $97,048 | $3.00 |
+| Lagged DART, filtered | $0.14 | $12,534 | -$74,289 | -$161,112 | $0.01 |
+| Same hour last week, filtered | -$0.77 | -$50,381 | -$115,667 | -$180,953 | -$0.90 |
+| Load forecast change, filtered | $2.78 | $400,651 | $256,329 | $112,007 | $2.64 |
+| Ridge regression, filtered | $1.13 | $71,781 | $8,281 | -$55,219 | $1.00 |
+| Always sell day-ahead | -$0.13 | -$43,064 | -$380,731 | -$718,398 | -$0.26 |
+| Random direction | $0.06 | $21,203 | -$316,464 | -$654,131 | -$0.07 |
+
+![Sharpe ratio of the four signals without and with the volatility filter at costs from 0 to 4 dollars per MWh, with a dot where each one breaks even](docs/img/cost_sweep.png)
+
+- The slippage guess does not decide any result here. The load signal and ridge stay positive until slippage is more than ten times my
+  $0.25. The filtered ridge has room for four times.
+- The other rows lose money at $0.3833, and cheaper trading would not save them. Even with no slippage at all only the filtered lagged DART
+  makes money, about $960 in total. A negative break-even means it loses before any cost.
+- The room comes from 2022. The load signal's break-even is $5.86 in 2022, $0.23 over the other years together, and -$0.03 over 2023 and
+  2024. Without 24 December 2022 it is $2.03 for the load signal and $1.41 for ridge.
+- It is also uncertain. Adding $0.3833 to the net per MWh intervals above gives $1.02 to $5.43 for the load signal and -$0.27 to $8.00
+  for ridge.
+- The trades are frozen. With another cost, training might have picked other thresholds, so this is not the result of a new
+  backtest. No cost was picked from the sweep, so it adds no setups to the trial log.
+- `summary.csv` has the `break_even_cost` and `break_even_slippage` columns. Every cost in steps of $0.05 is in `output/raw/cost_sweep.csv`.
+
 ### 40 setups were tried
 
 A result picked from many tries looks better than it is, so the number of tries has to be known.
@@ -368,7 +405,8 @@ The sample is only there to show that the code runs. Its 15 test days say nothin
   the tries in the log.
 - The overfitting check mixes the order of time, so a winner can be picked on 2024 and checked on 2021. Its 12,870 splits reuse the same
   1,279 days, so they are not separate experiments. The four "never trade" setups count too. Without them it is still 0.28.
-- The $0.25 slippage is a guess. The 2024 fee is used for every year, and other settlement charges and collateral are
+- The $0.25 slippage is a guess. The cost sweep shows other values, but always the same one for every hour. Real slippage is likely to
+  be worst on storm days, which is when the load signal and ridge earn their money. The 2024 fee is used for every year, and other settlement charges and collateral are
   left out.
 - Every bid is assumed to clear and to have no effect on the price.
 - The 11 zones move together, so this is much less than 11 independent bets.

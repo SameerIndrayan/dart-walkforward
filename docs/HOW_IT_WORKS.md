@@ -496,6 +496,53 @@ trading, so 0.28 is a kind number.
 - The splits share the same days, so 12,870 of them is not 12,870 pieces of evidence.
 - The 40 setups are four ideas with ten versions each, so close copies often rank next to each other.
 
+## What if the cost is wrong
+
+The cost is $0.3833 per MWh, and $0.25 of it is my guess for slippage. So the same trades are scored again at other costs.
+
+**Break-even by hand.** This is the example in `tests/testthat/test-costs.R`, with five hours over two days:
+
+| Hour | Position | Day-ahead | Real-time | Profit before cost |
+|---|---|---|---|---|
+| day 1, a | sell | $40 | $30 | $10 |
+| day 1, b | sell | $40 | $55 | -$15 |
+| day 1, c | buy | $25 | $35 | $10 |
+| day 1, d | none | $30 | $30 | $0 |
+| day 2, a | sell | $50 | $49 | $1 |
+
+- profit before cost is 10 - 15 + 10 + 0 + 1 = $6
+- four hours were traded with 1 MW each, so 4 MWh
+- net profit at cost c is 6 - 4 * c
+- that is zero at c = 6 / 4 = $1.50
+
+At $1.49 there are 4 cents left and at $1.51 it is 4 cents short. The test charges these costs in the normal scoring code and
+gets the same.
+
+**Why no search is needed.** Every MWh pays the same cost, so net profit is a straight line in the cost. If the trades were scored at
+cost c0, then:
+
+```
+break-even = c0 + net profit / MWh traded
+```
+
+For the load signal that is 0.3833 + 392,697 / 159,235 = $2.85. Taking off the $0.1333 fee leaves $2.72 for slippage.
+
+**Reading the figure.** It shows the Sharpe ratio, not the profit. The Sharpe is zero when the average profit is zero, so each line crosses
+zero exactly at its break-even. The lines are not quite straight. A cost takes more from days with many trades than from
+days with few, so it also changes how much daily profit swings.
+
+**A negative break-even.** Same hour last week has -$0.62. It loses money for free, so someone would have to pay it $0.62 per MWh. A strategy
+that never trades has no break-even, and the cell is left empty.
+
+**What happened.** The load signal and ridge can bear far more than $0.25 of slippage, so the guess does not decide if they made money.
+But the load signal's break-even is $5.86 in 2022 and -$0.03 over 2023 and 2024. One number for the whole study hides that.
+
+**What it cannot tell you.**
+
+- The trades do not change with the cost. In real life a higher cost would make training pick wider thresholds or no trading.
+- Every hour gets the same cost. On a storm day slippage could be much larger, and those days made most of the money.
+- A high break-even is not proof of skill. It is worked out from the same lucky days as the profit.
+
 ## Clock changes
 
 One day in March has 23 hours and one in November has 25, with 1 a.m. twice. The code builds the list of hours that
