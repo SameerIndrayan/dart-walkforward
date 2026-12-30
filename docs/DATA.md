@@ -39,6 +39,9 @@ saved copy is from at least two days after the month ended. I read these on 30 D
 - The July 2026 real-time zip has 12 of 31 days. 1 to 18 July and 20 July are missing, and the separate daily file I tried (5 July) is gone from the
   server. The config lists those 19 days under `no_realtime`. They are left blank and never filled in. Any other gap stops the run.
 
+`scripts/score_ledger.R` downloads the day-ahead and real-time months of the rows that are waiting, again on every try. A day that is not complete yet is not an error there. Its rows
+stay pending. The scores file has profits only and no NYISO prices.
+
 ## Load forecast files
 
 NYISO makes a new forecast every day. Each file covers six days, starting with the day in its name, so an hour is
