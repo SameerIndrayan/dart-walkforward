@@ -33,6 +33,8 @@ jobs:
         run: Rscript tests/testthat.R
       - name: Check the README numbers against the results files
         run: Rscript scripts/check_readme.R
+      - name: Check the hash chain of the forward ledger
+        run: Rscript scripts/check_ledger.R
       - name: Run the pipeline on the committed sample
         env:
           DART_CONFIG: config-extract.yml
