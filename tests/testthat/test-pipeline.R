@@ -105,7 +105,7 @@ load_signals <- c("forecast_change", "ridge")
 
 sweep_steps <- c("sweep_table", "sweep_file", "sweep_figure")
 exposure_steps <- c("exposure_table", "exposure_file", "exposure_figure", "turnover_table")
-report_steps <- c("daily", "concentration_file", exposure_steps, "interval_table", "deflated_table", "break_even_table", "summary_table", "summary_file", "equity_file", sweep_steps)
+report_steps <- c("daily", "daily_file", "concentration_file", exposure_steps, "interval_table", "deflated_table", "break_even_table", "summary_table", "summary_file", "equity_file", sweep_steps)
 # the overfitting check reads the daily profit of every setup
 split_steps <- c("split_table", "splits_file", "overfit_file")
 
@@ -222,6 +222,10 @@ test_that("every signal reaches the results and editing one leaves the others al
   # with no cost left the profit per mwh is the break-even itself
   expect_equal(sweep[cost_per_mwh == 0, net_per_mwh], written$break_even_cost)
   expect_gt(file.size("output/raw/cost_sweep.png"), 0)
+  days <- fread("output/raw/daily.csv")
+  # the daily file has to add up to the headline too
+  expect_equal(days[, sum(pnl), by = strategy]$V1, written$net_pnl)
+  expect_equal(days[, annualised_sharpe(pnl), by = strategy]$V1, written$sharpe)
   exposure <- fread("output/raw/exposure.csv")
   # zones and hours have to add up to the headline number of every strategy
   expect_equal(exposure[, sum(net_pnl), by = strategy]$V1, written$net_pnl)
