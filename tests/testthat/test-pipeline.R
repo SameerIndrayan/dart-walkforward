@@ -101,7 +101,7 @@ run_pipeline <- function() {
 # signals that read the load forecast
 load_signals <- c("forecast_change", "ridge")
 
-report_steps <- c("daily", "interval_table", "summary_table", "summary_file", "equity_file")
+report_steps <- c("daily", "interval_table", "deflated_table", "summary_table", "summary_file", "equity_file")
 
 test_that("a rerun with nothing changed runs nothing", {
   local_pipeline()
@@ -185,8 +185,9 @@ test_that("each other section only reaches its own steps", {
   ))
   # new cutoff choices keep the volatility and the unfiltered runs
   edit_config("volatility_filter", "cutoff_quantiles", c(0.8, 1))
-  refiltered <- c("volatility_window", paste0("filtered_backtest:", all_signals), paste0("trial_rows:", all_signals), "trials_file", "trial_log", "daily")
-  # these made up prices are too calm for the filter so daily comes out the same and the summary is skipped
+  refiltered <- c("volatility_window", paste0("filtered_backtest:", all_signals), paste0("trial_rows:", all_signals), "trials_file", "trial_log", "daily", "deflated_table", "summary_table", "summary_file")
+  # these made up prices are too calm for the filter so daily comes out the same and the intervals are skipped
+  # the log still got longer so the deflated sharpe has more tries to pay for
   expect_setequal(work(), refiltered)
   # a new window measures volatility again but no signal moves
   edit_config("volatility_filter", "lookback_days", 6L)
@@ -199,7 +200,7 @@ test_that("every signal reaches the results and editing one leaves the others al
   expect_equal(targets::tar_read(summary_table)$strategy, c(all_signals, filtered_name(all_signals), "always_sell", "random"))
   # the file people read has the intervals next to the numbers they belong to
   written <- fread("output/raw/summary.csv")
-  expect_true(all(c("sharpe_low", "net_per_mwh_high", "sharpe_minus_random_low", "net_per_mwh_minus_always_sell_high") %in% names(written)))
+  expect_true(all(c("sharpe_low", "net_per_mwh_high", "sharpe_minus_random_low", "net_per_mwh_minus_always_sell_high", "deflated_sharpe") %in% names(written)))
   trials <- fread("output/raw/trials.csv")
   # three thresholds in every fold for each signal
   expect_equal(trials[, .N, by = strategy]$strategy, c(all_signals, filtered_name(all_signals)))
@@ -251,6 +252,9 @@ test_that("the trial log grows by new setups only and never loses a line", {
   expect_length(second, 1 + 24 + 6)
   expect_identical(head(second, 25), first)
   expect_equal(unique(read_trial_log(path)[25:30, signal]), "same_hour_last_week")
+  # and the correction in the results counts the old six too
+  expect_equal(summary$trials, rep(c(24, NA), c(8, 2)))
+  expect_equal(fread("output/raw/summary.csv")$trials, rep(c(30, NA), c(8, 2)))
   # going back to the old setting is nothing new
   edit_config("signals", "same_hour_last_week", list(days_back = 7L))
   run_pipeline()

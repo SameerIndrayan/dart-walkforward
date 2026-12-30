@@ -24,9 +24,9 @@ summarise_strategies <- function(daily) {
   daily[, risk_summary(.SD), by = strategy]
 }
 
-add_intervals <- function(summary, intervals) {
-  if (!identical(summary$strategy, intervals$strategy)) stop("intervals are for other strategies than the summary")
-  cbind(summary, intervals[, !"strategy"])
+add_columns <- function(summary, extra) {
+  if (!identical(summary$strategy, extra$strategy)) stop("new columns are for other strategies than the summary")
+  cbind(summary, extra[, !"strategy"])
 }
 
 strategy_labels <- function() {
