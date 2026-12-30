@@ -27,6 +27,8 @@ jobs:
       - uses: r-lib/actions/setup-renv@v2
       - name: Run tests
         run: Rscript tests/testthat.R
+      - name: Check the README numbers against the results files
+        run: Rscript scripts/check_readme.R
       - name: Run the pipeline on the committed sample
         env:
           DART_CONFIG: config-extract.yml
