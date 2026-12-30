@@ -99,3 +99,8 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
 - All strategies share the same drawn days, and a difference from a baseline is taken inside each resample.
 - If any resample has no answer (no trades, or no spread) the interval is empty. Dropping those would bias it.
 - Bootstrap settings are not in the trial hash, because they do not change any trade.
+- The deflated Sharpe ratio follows Bailey and Lopez de Prado (2014). The number of tries and the spread of their Sharpes both
+  come from the trial log, using only rows with the same test days and the newest row for each hash. All 40 count, also
+  the four that never trade.
+- The formulas work on daily Sharpes and `summary.csv` shows yearly ones. Baselines get no deflated value because they were never picked.
+- The deflation step reads the log after the run has added to it, so a new try lowers every deflated Sharpe in the same run.

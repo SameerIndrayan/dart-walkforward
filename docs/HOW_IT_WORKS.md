@@ -260,7 +260,7 @@ A test changes every price, signal and volatility after the training days and ch
 ## Counting the tries
 
 Flip 40 fair coins ten times each and one of them will probably show eight or more heads. That coin is not special. A
-backtest works the same way: the best of 40 setups looks good partly because there were 40. Correcting for that needs the
+backtest works the same way: the best of 40 setups looks good partly because there were 40. Correcting for that (see [below](#correcting-for-the-tries)) needs the
 true number of tries, including the bad ones, so the pipeline writes them down by itself.
 
 **What counts as one try.** One signal with one full set of choices, run over all the test windows. Each signal has ten:
@@ -365,7 +365,66 @@ other signal has an interval for its own Sharpe that includes zero.
 **What it cannot tell you.** It can only shuffle days that happened. One single day made a third of the load signal's profit, and about 37% of
 the draws leave that day out while others have it two or three times. That is why the interval is wide. But most draws
 are still 20% to 38% days from 2022, because 365 of the 1,279 days are. Using only 2023 and 2024 the interval is -1.79 to 0.73. It
-also knows nothing about the other 39 setups that were tried.
+also knows nothing about the other 39 setups that were tried. The next section deals with those.
+
+## Correcting for the tries
+
+This takes two steps. The first asks how sure we are that one Sharpe is above zero. The second raises the zero to what luck
+would give the best of all the tries. All Sharpes in the formulas are per day, so without the square root of 365.
+
+**Step 1, the probabilistic Sharpe ratio.** Two facts about the shape of the daily profits matter:
+
+- **Skew** says which side the extreme days are on. Big rare losses make it negative, big rare wins positive.
+- **Kurtosis** says how extreme they are. A normal curve has 3.
+
+Take four days with profits of 0, 0, 0 and 4. This is the example in `tests/testthat/test-overfit.R`:
+
+- the mean is 1 and the standard deviation is 2, so the daily Sharpe is 0.5
+- the distances from the mean are -1, -1, -1 and 3
+- their squares average 12 / 4 = 3, their cubes 24 / 4 = 6 and their fourth powers 84 / 4 = 21
+- skew is 6 / 3^1.5 = 1.155, and kurtosis is 21 / 3^2 = 2.333
+- noise = 1 - skew * Sharpe + (kurtosis - 1) / 4 * Sharpe^2 = 1 - 0.577 + 0.083 = 0.506
+- z = (0.5 - 0) * sqrt(4 - 1) / sqrt(0.506) = 1.217
+
+A normal table turns 1.217 into 0.888. That is the chance that the true Sharpe is above zero. The usual bar is 0.95, so
+four days are not enough.
+
+**Step 2, the deflated Sharpe ratio.** Say this was the better of two tries, with daily Sharpes of 0.5 and 0.1. How good would the
+best be if neither had any skill? The formula needs the number of tries N and the spread of their Sharpes:
+
+```
+lucky Sharpe = spread * (0.4228 * z(1 - 1/N) + 0.5772 * z(1 - 1/(N * 2.718)))
+```
+
+Here z(p) is the point on a normal curve with a share p below it. The two weights are 1 minus Euler's constant and Euler's
+constant, which come from the maths of the largest of many random draws.
+
+- the spread of 0.5 and 0.1 is 0.4 / sqrt(2) = 0.283
+- z(1 - 1/2) = 0 and z(0.816) = 0.900
+- the lucky Sharpe is 0.283 * 0.5772 * 0.900 = 0.147
+- z = (0.5 - 0.147) * sqrt(3) / sqrt(0.506) = 0.860, which the table turns into 0.805
+
+So one extra try took the answer from 0.888 to 0.805. A second test repeats the worked example of the paper this comes from
+(Bailey and Lopez de Prado, 2014, "The Deflated Sharpe Ratio") and gets the same 0.9004.
+
+**Does it catch luck?** One test makes 100 strategies out of pure noise, 500 days each, and keeps the best. It does that 30 times.
+Step 1 calls all 30 winners significant. Step 2 calls none of them significant. Another test gives one of 100 noisy strategies a
+real edge and checks that step 2 still finds it. Without that, a formula that always said no would pass.
+
+**What happened.** The trial log has 40 setups, and the spread of their yearly Sharpes is 0.79. The lucky Sharpe is 1.72 a year. The best
+real one is the load signal with 1.34, so it does not even reach what luck would be expected to give. Its deflated value is 0.07.
+
+**Why step 1 said more than 0.999.** The skew of the load signal is 21.6, because one storm day made a third of the profit. In
+the noise formula positive skew is subtracted, so noise falls to 0.24 where a normal curve would give about 1. The formula
+treats a lucky day as good news. With so few big days, skew and kurtosis are rough guesses, so I would not lean on that number.
+
+**What it cannot tell you.**
+
+- It assumes independent tries. The 40 are four ideas with ten versions each. That makes the true number of tries smaller,
+  but the four ideas being different makes the spread larger. With the spread that noise alone gives one Sharpe (0.53) and still 40
+  tries, the load signal would get 0.73. That is also under 0.95.
+- It assumes each day is independent. The load signal's profit has a correlation of 0.24 with the day before.
+- It can only count what is in the log.
 
 ## Clock changes
 
