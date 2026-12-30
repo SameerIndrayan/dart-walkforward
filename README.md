@@ -74,6 +74,8 @@ enough to make money after costs. Two things make it easy to fool yourself:
 
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) walks through each step with small numbers.
 
+To check the method by hand, [docs/WORKED_EXAMPLE.md](docs/WORKED_EXAMPLE.md) follows one zone and one hour over 14 real days, from the prices to the final loss.
+
 ## Architecture
 
 ```mermaid
@@ -629,6 +631,7 @@ There is one row per strategy and zone, so 88 a day:
 | When the holdout was opened, and the settings hash | `Rscript scripts/unlock_holdout.R` | `data/holdout_unlock.csv` |
 | Ledger rows and scores, none so far | `Rscript scripts/check_ledger.R` | printed |
 | Files downloaded: 144 for the study and 36 for the holdout | `wc -l data/checksums.csv data/checksums_holdout.csv` (one line more each for the header) | printed |
+| Tables of the [worked example](docs/WORKED_EXAMPLE.md) | `Rscript scripts/worked_example.R` | printed |
 | The 15 test days of the sample | `DART_CONFIG=config-extract.yml Rscript -e 'targets::tar_make()'` | `output/extract/daily.csv` |
 
 - Files without a folder are in [`results/`](results). The name of a table is in a hidden comment above it in this file.
