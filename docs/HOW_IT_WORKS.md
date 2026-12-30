@@ -426,6 +426,76 @@ treats a lucky day as good news. With so few big days, skew and kurtosis are rou
 - It assumes each day is independent. The load signal's profit has a correlation of 0.24 with the day before.
 - It can only count what is in the log.
 
+## Does the winner stay a winner
+
+The deflated Sharpe ratio asks if the best number is too good to be luck. This check asks something simpler. If I pick the best
+setup on some of the days, is it still good on the others? The share of times it is not is called the probability of backtest
+overfitting, or PBO. The method is combinatorially symmetric cross-validation (Bailey, Borwein, Lopez de Prado and Zhu, 2017):
+
+1. Cut the test days into an even number of blocks.
+2. Take half of the blocks and find the setup with the best Sharpe there.
+3. Rank that setup on the blocks that were left out.
+4. Repeat for every way to choose half of the blocks. PBO is the share of splits where the winner is at or below the median.
+
+**A case small enough to count.** Three setups and four blocks of one day each:
+
+| Setup | Block 1 | Block 2 | Block 3 | Block 4 |
+|---|---|---|---|---|
+| steady | 3 | 1 | 2 | 4 |
+| early | 5 | 4 | -1 | -2 |
+| late | -3 | -1 | 5 | 6 |
+
+There are six ways to take two blocks out of four. For two days with profits a and b, the Sharpe is (a + b) / |a - b| times a number
+that is the same for everyone, so that is enough for ranking:
+
+| Setup | 1, 2 | 1, 3 | 1, 4 | 2, 3 | 2, 4 | 3, 4 |
+|---|---|---|---|---|---|---|
+| steady | 2 | **5** | **7** | **3** | **1.67** | 3 |
+| early | **9** | 0.67 | 0.43 | 0.60 | 0.33 | -3 |
+| late | -2 | 0.25 | 0.33 | 0.67 | 0.71 | **11** |
+
+The winner of each column is in bold. Now look at the blocks that were left out, which is the column mirrored from the other end:
+
+- picked on 1, 2: early wins. On 3, 4 it has -3, the worst of three. Miss.
+- picked on 1, 3 or 1, 4 or 2, 3 or 2, 4: steady wins. In the mirrored column it is the best again. Four hits.
+- picked on 3, 4: late wins. On 1, 2 it has -2, the worst of three. Miss.
+
+Two misses out of six, so PBO is 0.33. `tests/testthat/test-cscv.R` checks each of these numbers.
+
+**Why this way of splitting.** Both halves are about the same length, so their Sharpes can be compared, and each half is used once to pick
+and once to check. Blocks keep neighbouring days together, so a storm is mostly on one side and not on both.
+
+**What noise gives.** If no setup has skill, being first in one half says nothing about the other, so the winner is below the median half
+of the time. A test makes 200 studies of pure noise with 20 setups each, and the average PBO is 0.497. One study alone is a rough
+guess: those 200 run from 0.07 to 1.00. Two more tests check the ends. A setup with a real edge gives almost 0, and setups that
+are good in one half of the study and bad in the other give 1.
+
+**What happened.** With 16 blocks of about 80 days there are 12,870 splits. The winner misses in 3,626 of them, so PBO is 0.28. That is
+better than noise on average, but 15% of the noise studies were this low too.
+
+**Where the misses come from.** The load signal earned nearly all its money in 2022, and five of the blocks are mostly 2022:
+
+| 2022 blocks in the picking half | Splits | Misses |
+|---|---|---|
+| 0 | 165 | 95% |
+| 1 | 1,650 | 55% |
+| 2 | 4,620 | 25% |
+| 3 | 4,620 | 16% |
+| 4 | 1,650 | 33% |
+| 5 | 165 | 71% |
+
+With no 2022 in the picking half, some other setup usually wins and then does badly in 2022. With all of it there, the load signal wins and
+has little left for the other half. It looks good when 2022 is on both sides. The same year cannot be split like that in real
+trading, so 0.28 is a kind number.
+
+**What it cannot tell you.**
+
+- It compares setups with each other and not with zero. A winner can beat the median and lose money. The winner lost money in
+  29% of the splits, which is the `winner_loses` column.
+- It mixes past and future. That is fine for asking if a ranking is stable, but it is not how anyone trades.
+- The splits share the same days, so 12,870 of them is not 12,870 pieces of evidence.
+- The 40 setups are four ideas with ten versions each, so close copies often rank next to each other.
+
 ## Clock changes
 
 One day in March has 23 hours and one in November has 25, with 1 a.m. twice. The code builds the list of hours that
