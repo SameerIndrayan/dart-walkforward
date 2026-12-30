@@ -31,7 +31,7 @@ break_even <- function(daily, cost_per_mwh, fee_per_mwh) {
   out[, break_even_slippage := break_even_cost - fee_per_mwh][]
 }
 
-plot_costs <- function(sweep, zeros, cost_per_mwh, path) {
+draw_costs <- function(sweep, zeros, cost_per_mwh) {
   # baselines trade every hour and would squash the signals
   baselines <- c("always_sell", "random")
   curve <- label_panels(sweep[!strategy %in% baselines])
@@ -39,7 +39,7 @@ plot_costs <- function(sweep, zeros, cost_per_mwh, path) {
   points <- label_panels(points)[order(panel, break_even_cost)]
   # labels sit up and right unless the next dot is close and then they go down and left
   points[, crowded := data.table::shift(break_even_cost, type = "lead", fill = Inf) - break_even_cost < max(sweep$cost_per_mwh) / 8, by = panel]
-  figure <- ggplot2::ggplot(curve, ggplot2::aes(cost_per_mwh, sharpe, colour = strategy)) +
+  ggplot2::ggplot(curve, ggplot2::aes(cost_per_mwh, sharpe, colour = strategy)) +
     ggplot2::geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey60") +
     ggplot2::geom_vline(xintercept = cost_per_mwh, linewidth = 0.4, linetype = "dashed", colour = "grey45") +
     # a signal that never trades has no curve worth warning about
@@ -59,5 +59,6 @@ plot_costs <- function(sweep, zeros, cost_per_mwh, path) {
       subtitle = sprintf("Dots are break-even costs. The dashed line is the $%.4f used in the backtest.", cost_per_mwh)
     ) +
     figure_theme()
-  save_figure(figure, path)
 }
+
+plot_costs <- function(sweep, zeros, cost_per_mwh, path) save_figure(draw_costs(sweep, zeros, cost_per_mwh), path)

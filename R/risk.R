@@ -9,11 +9,14 @@ annualised_sharpe <- function(pnl) {
   mean(pnl) / spread * sqrt(days_per_year)
 }
 
-max_drawdown <- function(pnl) {
+# how far each day ends below the highest point so far
+drawdown <- function(pnl) {
   # start at zero so losing from day one counts
   equity <- c(0, cumsum(pnl))
-  max(cummax(equity) - equity)
+  (cummax(equity) - equity)[-1]
 }
+
+max_drawdown <- function(pnl) max(drawdown(pnl))
 
 expected_shortfall <- function(pnl, level = 0.95) {
   # the tiny nudge stops 0.05 times 20 rounding up to two days
