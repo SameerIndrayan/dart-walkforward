@@ -6,7 +6,7 @@
 
 - Forward ledger. `scripts/write_ledger.R` adds tomorrow's positions for every signal to `data/forward_ledger.csv` before the 5 a.m. bid deadline, and each row carries
   the hash of the row before it. `scripts/check_ledger.R` fails on an edited, removed or back-dated row, and CI runs it. It downloads only months from January
-  2026 on, set in a new `ledger` section of the config. The ledger has no rows yet.
+  2026 on, set in a new `ledger` section of the config. The ledger has no rows yet. ([#38])
 - `scripts/screenshot.R` captures the top of the tear sheet with headless Chrome and saves the README picture in `docs/img/`. A test fails when
   the picture was taken of an older page. ([#37])
 - One-page HTML tear sheet with the results table, equity, drawdown, zone and hour heatmap, cost curve and every logged setup, with training and
