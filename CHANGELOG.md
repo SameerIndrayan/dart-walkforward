@@ -4,6 +4,9 @@
 
 ### Added
 
+- Output files of the full 2021 to 2024 run in `results/`, a table of all 40 setups in the README with the ones that failed, and
+  `scripts/check_readme.R`, which fails when a number in the README results differs from those files. CI runs it. The pipeline also
+  writes the profit of every day to `daily.csv`. ([#35])
 - Net profit, MWh sold and MWh bought by zone and hour for every strategy in `exposure.csv`, with a heatmap in `exposure.png`. Turnover is in
   `summary.csv`, and `concentration.csv` has the results without the best and worst 1, 5 and 10 days. The load signal keeps $84,785 of its
   $392,697 without its best ten days, and ridge loses money without its best five. ([#34])
@@ -48,5 +51,7 @@
 
 ### Fixed
 
+- The README gave the average prices of all zone-hours on 24 December 2022 as the prices the load signal traded at. It bought at
+  $195, not $191, and real-time prices in those hours averaged $749, not $752.
 - `scripts/check_forecast_timing.R` ignored the seconds in save times and counted five forecasts as on time that were
   saved just after the deadline. It now finds 1,451 of 1,461 on time, not 1,456.

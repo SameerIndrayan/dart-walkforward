@@ -128,6 +128,8 @@ list(
       execution_cfg$cost_per_mwh, baseline_cfg$random_seed
     )
   ),
+  # four decimals is exact since prices have two and the cost has four
+  tar_target(daily_file, write_table(copy(daily)[, pnl := round(pnl, 4)], file.path(out_dir, "daily.csv")), format = "file"),
   # same books added up by zone and hour and not by day
   tar_target(
     exposure_table,

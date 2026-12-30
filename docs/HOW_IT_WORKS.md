@@ -315,6 +315,31 @@ hashes, so tries should be counted for one set of dates at a time.
 The log is committed to git, because `output/` can be deleted and the count must survive that. A test lists the setups
 `config.yml` asks for and fails if one is missing from the log. The small sample writes to `output/extract/` instead.
 
+## Keeping the README true
+
+The README has hundreds of numbers, and I used to copy them by hand. After a rerun it is easy to miss one. So the files behind it are
+committed in `results/`, and `scripts/check_readme.R` works every number out again from them.
+
+- **Tables.** Each results table has a hidden line above it, like `<!-- table: results -->`. The script builds the same table from the files and compares cell by
+  cell. If the README says 1.43 for the load signal and the file has 1.33518, it rounds to 1.34 and prints
+  `table results, Load forecast change, Sharpe: readme says 1.43 and the files say 1.34`.
+- **Sentences.** `R/readme_facts.R` has each sentence with a gap where the number goes. The gap is filled from the files and the
+  result has to be in the README word for word.
+- **Leftovers.** Everything that was checked is taken out of the Results section. If a number is still there, nothing checked it and
+  the script fails. Dates and settings, like the 14 day block, are on a short list of exceptions.
+- **Claims without a number.** "Only the load signal has intervals above zero" is tested as a yes or no.
+
+**Why whole numbers matter.** The text -1.34 contains 1.34, so a plain search would accept the wrong sign. The script does not
+accept a match that touches another digit, a minus or a percent sign.
+
+**It found a mistake on the first run.** The README said the load signal bought at an average of $191 on 24 December 2022 and that real-time prices
+averaged $752. Those were the averages over all 264 zone-hours. The signal bought in only 236 of them, and there the
+averages are $195 and $749. The profit was right, only the sentence was wrong.
+
+**What it cannot tell you.** It shows that the README and the files agree. If the backtest had a bug, both would be wrong together.
+The script does check that the daily profits, the zone totals, the summary and the trial log have the same totals, so files from two
+different runs do not pass.
+
 ## How sure are the numbers
 
 The load signal has a Sharpe of 1.34 over 1,279 days. With other days it would have been different, but how different? There

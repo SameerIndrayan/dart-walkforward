@@ -121,3 +121,7 @@ A one-page tear sheet built from real NYISO data. It shows cumulative net profit
   and as day-ahead dollars, with absolute prices because prices can be negative.
 - Dropped days are removed and not set to zero, so the Sharpe uses only the days that are left. If the study has too few days to drop, the cells are empty.
 - The heatmap uses one color scale for the four signals, centered on zero. Filtered rows and baselines are only in `exposure.csv`.
+- The output files the README quotes are committed in `results/`. `overfit_splits.csv` stays out because it is over a megabyte, and a count per winning
+  signal replaces it. `notes.csv` has the few numbers that need hourly trades or slow reruns. No NYISO price file is committed with them.
+- Publishing is its own script and not a pipeline step, so the sample run and the tests cannot overwrite the real results. It stops if the full run is out of date.
+- The README is checked and not generated, so the text stays readable. A number in the Results section that nothing checks is an error too.
