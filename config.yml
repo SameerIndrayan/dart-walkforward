@@ -46,3 +46,8 @@ bootstrap:
   seed: 20240101
 overfit:
   blocks: 16 # 80 days each and 12870 ways to split them in half
+ledger: # tomorrow's positions written before any price is out
+  first_month: 2026-01-01 # nothing older is downloaded so the 2025 holdout stays closed
+  no_realtime: # days nyiso never posted hourly real time prices for and any other gap stops the run
+    - [2026-07-01, 2026-07-18]
+    - [2026-07-20, 2026-07-20]

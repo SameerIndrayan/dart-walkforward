@@ -654,6 +654,43 @@ picture must be 1540 pixels high.
 A picture can go out of date without anyone noticing, because no test can read the numbers in it. So the script also saves a checksum of the page it
 opened, which is a short code that changes when the file changes. If the page is replaced and the picture is not, the codes differ and a test fails.
 
+## The forward ledger
+
+Every test above uses days that already happened, so I could always go back and change something. The ledger removes that option. Between midnight and
+5 a.m. it writes down what each strategy will do tomorrow, before the day-ahead price of tomorrow exists.
+
+**Tomorrow as a test day.** Take the night of 30 December 2026. The next delivery day is the 31st and its bids close at 5 a.m. on the 30th.
+
+- The newest full day of real-time prices is the 29th. Prices of the 30th are dropped, also the ones already posted.
+- Test windows still start every 30 days counted from 2 July 2021. The 67th one starts on 3 December 2026, so the thresholds come from 4 June to 30 November.
+- The signal, threshold and filter code is the same as in the backtest. The test in `tests/testthat/test-forward.R` cuts the March 2024 sample two days before a
+  delivery day and expects the same positions the full backtest gives for that day.
+
+**The chain.** A hash is a short code made from a text. Change one letter of the text and the code is completely different. Each row's hash is made from
+its own cells and the hash of the row before it:
+
+| Row | Positions | Previous hash | Hash of this row |
+|---|---|---|---|
+| 1 | `S.B` | `0000...` | `bf6f...` |
+| 2 | `...` | `bf6f...` | `4b5f...` |
+
+These are the first four letters from the test in `tests/testthat/test-ledger.R`, which I also worked out in Python.
+
+| What someone does | What gives it away |
+|---|---|
+| changes row 1 to `SSB` | the cells no longer make `bf6f...` |
+| changes row 1 and its hash | row 2 still says `bf6f...` |
+| deletes row 1 | row 2 points to a row that is not there |
+| deletes row 2, the last one | the tip file says there were two rows ending in `4b5f...` |
+| adds an old day at the end and redoes all hashes | its time is before the row above it, or too late for its delivery day |
+
+**Running it twice.** The script first looks for tomorrow in the ledger. If it is there, it stops without downloading anything. The first version stays,
+even if a second run would give other positions.
+
+**What it cannot tell you.** Someone who rewrites every row, every hash and the tip file gets a clean check. So does someone who sets the computer's clock back
+and has written nothing in between. A file cannot prove its own age. That takes a copy somewhere else, which is why the rows have to be pushed before the
+deadline. Days that were skipped are allowed, but the check prints how many there are.
+
 ## Clock changes
 
 One day in March has 23 hours and one in November has 25, with 1 a.m. twice. The code builds the list of hours that
