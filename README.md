@@ -130,6 +130,7 @@ flowchart TB
     sheet[tearsheet.R<br>one HTML page]
     picture[screenshot.R<br>picture of the page]
     committed[(output files<br>committed in results)]
+    lookup[readme_lookups.R<br>single numbers from the files]
     facts[readme_facts.R<br>backtest sentences]
     heldtext[holdout_readme.R<br>2025 table and sentences]
     check[readme.R<br>compares the README with the files]
@@ -182,7 +183,8 @@ flowchart TB
   chain --> sheet
   scores --> sheet
   sheet --> picture
-  committed --> facts
+  committed --> lookup
+  lookup --> facts
   committed --> heldtext
   facts --> check
   heldtext --> check
